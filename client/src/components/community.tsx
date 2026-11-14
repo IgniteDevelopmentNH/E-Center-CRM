@@ -387,7 +387,7 @@ export function BrandPanel({ compact }: { compact?: boolean }) {
 /** Two-column (desktop) / stacked (mobile) frame for the public auth screens. */
 export function AuthSplitLayout({ children }: { children: ReactNode }) {
   return (
-    <div className="min-h-screen bg-white lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+    <div className="min-h-dvh bg-white lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
       <div className="lg:hidden">
         <BrandPanel compact />
       </div>

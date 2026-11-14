@@ -155,14 +155,14 @@ export function App() {
 
   if (!ready) {
     return (
-      <div className="grid min-h-screen place-items-center">
+      <div className="grid min-h-dvh place-items-center">
         <LoadingBlock label="Loading" />
       </div>
     );
   }
 
   const pageFallback = (
-    <div className="grid min-h-screen place-items-center">
+    <div className="grid min-h-dvh place-items-center">
       <LoadingBlock label="Loading" />
     </div>
   );

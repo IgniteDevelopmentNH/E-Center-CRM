@@ -156,7 +156,7 @@ export function CommunityShell({ children }: { children: ReactNode }) {
   const fullBleed = location.pathname === '/messages';
 
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className="flex min-h-dvh flex-col">
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-2 focus:z-50 focus:rounded focus:bg-white focus:px-3 focus:py-2 focus:text-navy">
         Skip to content
       </a>
@@ -164,18 +164,18 @@ export function CommunityShell({ children }: { children: ReactNode }) {
         <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-2.5 md:py-3">
           <Link to="/" className="flex shrink-0 items-center gap-3" aria-label="UNH ECenter community home">
             <img src="/unh-logo.svg" alt="University of New Hampshire" className="h-7 w-auto sm:h-9" />
-            <span className="hidden h-8 w-px bg-white/25 sm:block" aria-hidden="true" />
-            <span className="hidden text-lg font-bold leading-tight sm:block">ECenter Community</span>
+            <span className="hidden h-8 w-px bg-white/25 sm:block lg:hidden xl:block" aria-hidden="true" />
+            <span className="hidden text-lg font-bold leading-tight sm:block lg:hidden xl:block">ECenter Community</span>
           </Link>
 
-          <nav className="ml-4 hidden flex-1 lg:block" aria-label="Community">
-            <div className="flex gap-0.5">
+          <nav className="ml-2 hidden min-w-0 flex-1 lg:block" aria-label="Community">
+            <div className="no-scrollbar flex overflow-x-auto">
               {nav.map((item) => (
                 <NavLink
                   key={item.to}
                   to={item.to}
                   end={item.to === '/'}
-                  className={({ isActive }) => `tab-link ${isActive ? 'border-teal-200 text-white' : ''}`}
+                  className={({ isActive }) => `tab-link px-2.5 ${isActive ? 'border-teal-200 text-white' : ''}`}
                 >
                   {item.label}
                   {!!item.badge && (
@@ -207,12 +207,9 @@ export function CommunityShell({ children }: { children: ReactNode }) {
               aria-expanded={menuOpen}
               aria-haspopup="menu"
               aria-label="Your profile menu"
+              title={displayName}
             >
               <MemberAvatar name={displayName || '?'} photoUrl={community?.profile.photoUrl ?? null} size="sm" />
-              <span className="hidden text-left lg:block">
-                <span className="block leading-tight">{displayName}</span>
-                {subtitle && <span className="block text-[11px] font-normal leading-tight text-navy-100">{subtitle}</span>}
-              </span>
             </button>
 
             {menuOpen && (
@@ -220,7 +217,8 @@ export function CommunityShell({ children }: { children: ReactNode }) {
                 <button type="button" className="fixed inset-0 z-10 cursor-default" onClick={() => setMenuOpen(false)} aria-label="Close menu" tabIndex={-1} />
                 <div className="absolute right-0 z-20 mt-1 w-64 overflow-hidden rounded-lg border border-slate-200 bg-white text-slate-700 shadow-raised" role="menu">
                   <div className="border-b border-slate-100 px-4 py-3">
-                    <p className="text-sm font-semibold text-navy-800">{displayName}</p>
+                    <p className="truncate text-sm font-semibold text-navy-800">{displayName}</p>
+                    {subtitle && <p className="text-xs font-medium text-teal-700">{subtitle}</p>}
                     <p className="truncate text-xs text-slate-500">{user?.email}</p>
                   </div>
                   <Link to="/profile" className="flex min-h-[44px] items-center px-4 text-sm hover:bg-slate-50" role="menuitem">

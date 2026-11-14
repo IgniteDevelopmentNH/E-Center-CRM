@@ -25,12 +25,47 @@
     --navy-900: 25 28 32;
   }
 
+  /*
+   * The page never scrolls sideways or bounces past its top and bottom edges,
+   * and the scrollbar keeps its own lane so it never covers the content.
+   */
   html {
     -webkit-text-size-adjust: 100%;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: none;
+    scrollbar-gutter: stable;
+    @apply bg-slate-50;
   }
 
   body {
     @apply bg-slate-50 text-slate-800 font-sans antialiased;
+    overflow-x: clip;
+    overscroll-behavior: none;
+  }
+
+  /*
+   * Chromium on Windows 11 draws overlay scrollbars on top of the page. A styled
+   * scrollbar is always a classic one, so it sits beside the content instead.
+   */
+  html::-webkit-scrollbar {
+    width: 12px;
+    height: 12px;
+  }
+  html::-webkit-scrollbar-track {
+    @apply bg-slate-100;
+  }
+  html::-webkit-scrollbar-thumb {
+    @apply rounded-full bg-slate-300;
+    border: 3px solid theme('colors.slate.100');
+  }
+  html::-webkit-scrollbar-thumb:hover {
+    @apply bg-slate-400;
+  }
+  @supports not selector(::-webkit-scrollbar) {
+    html {
+      scrollbar-color: theme('colors.slate.300') theme('colors.slate.100');
+    }
   }
 
   /* Visible focus for keyboard users on every interactive element. */

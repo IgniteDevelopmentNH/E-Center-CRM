@@ -106,7 +106,7 @@ export function MessagesPage() {
       )}
 
       <div
-        className={`card grid overflow-hidden md:h-[calc(100vh-15rem)] md:grid-cols-[320px_minmax(0,1fr)] ${
+        className={`card grid overflow-hidden md:h-[calc(100dvh-15rem)] md:grid-cols-[320px_minmax(0,1fr)] ${
           selectedId ? 'h-[calc(100dvh-8.5rem)]' : 'min-h-[60vh]'
         }`}
       >

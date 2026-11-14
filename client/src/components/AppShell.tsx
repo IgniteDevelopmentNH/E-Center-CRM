@@ -65,7 +65,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <div className="theme-crm flex min-h-screen flex-col">
+    <div className="theme-crm flex min-h-dvh flex-col">
       <header className="sticky top-0 z-40 bg-navy text-white shadow-raised">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-3 px-4 py-3 sm:flex-nowrap">
           <Link to="/admin" className="flex shrink-0 items-center gap-3" aria-label="UNH ECenter CRM home">
@@ -164,7 +164,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </nav>
       </header>
 
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6">{children}</main>
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 pb-24 pt-6 sm:pb-6">{children}</main>
 
       <footer className="border-t border-slate-200 bg-white px-4 py-5">
         <p className="mx-auto max-w-7xl text-center text-xs text-slate-500">
