@@ -168,7 +168,7 @@ export function CommunityShell({ children }: { children: ReactNode }) {
             <span className="hidden text-lg font-bold leading-tight sm:block lg:hidden xl:block">ECenter Community</span>
           </Link>
 
-          <nav className="ml-2 hidden min-w-0 flex-1 lg:block" aria-label="Community">
+          <nav className="ml-2 hidden shrink-0 lg:block" aria-label="Community">
             <div className="no-scrollbar flex overflow-x-auto">
               {nav.map((item) => (
                 <NavLink
@@ -199,17 +199,22 @@ export function CommunityShell({ children }: { children: ReactNode }) {
             </div>
           )}
 
-          <div className={`relative ml-auto shrink-0 ${guest ? 'hidden' : ''}`}>
+          <div className={`profile-slot relative ml-auto flex min-w-0 flex-1 justify-end ${guest ? 'hidden' : ''}`}>
             <button
               type="button"
               onClick={() => setMenuOpen((open) => !open)}
-              className="flex min-h-[44px] items-center gap-2 rounded-lg px-1.5 text-sm font-semibold transition hover:bg-white/10"
+              className="flex min-h-[44px] min-w-0 items-center gap-2 rounded-lg px-1.5 text-sm font-semibold transition hover:bg-white/10"
               aria-expanded={menuOpen}
               aria-haspopup="menu"
               aria-label="Your profile menu"
               title={displayName}
             >
               <MemberAvatar name={displayName || '?'} photoUrl={community?.profile.photoUrl ?? null} size="sm" />
+              {/* The name uses the room the nav leaves: shortened when tight, hidden when there is none. */}
+              <span className="profile-name min-w-0 max-w-[12rem] text-left">
+                <span className="block truncate leading-tight">{displayName}</span>
+                {subtitle && <span className="block truncate text-[11px] font-normal leading-tight text-navy-100">{subtitle}</span>}
+              </span>
             </button>
 
             {menuOpen && (

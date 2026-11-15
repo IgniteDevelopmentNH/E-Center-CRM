@@ -142,6 +142,24 @@
     @apply border-gold text-white;
   }
 
+  /*
+   * The community header's profile button: the name shows on desktop only when
+   * the space left beside the nav can hold it.
+   */
+  .profile-slot {
+    container-type: inline-size;
+  }
+  .profile-name {
+    display: none;
+  }
+  @media (min-width: 1024px) {
+    @container (min-width: 9rem) {
+      .profile-name {
+        display: block;
+      }
+    }
+  }
+
   /* Wide content scrolls inside its own container, never the page body. */
   .scroll-x {
     @apply -mx-1 overflow-x-auto px-1;
