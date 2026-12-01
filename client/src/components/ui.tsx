@@ -46,16 +46,23 @@ export function EmptyState({
   title: string;
   message: string;
   action?: ReactNode;
-  icon?: string;
+  icon?: ReactNode;
 }) {
   return (
-    <div className="card border-dashed p-10 text-center">
-      <div className="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-full bg-navy-50 text-xl text-navy-600" aria-hidden="true">
+    <div className="card relative overflow-hidden border-dashed px-6 py-12 text-center">
+      <div
+        className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-navy-50/70 to-transparent"
+        aria-hidden="true"
+      />
+      <div
+        className="relative mx-auto mb-4 grid h-14 w-14 place-items-center rounded-2xl bg-gradient-to-br from-navy-50 to-teal-50 text-2xl text-navy-600 shadow-sm ring-1 ring-inset ring-navy-100"
+        aria-hidden="true"
+      >
         {icon}
       </div>
-      <h3 className="text-base font-semibold text-navy-800">{title}</h3>
-      <p className="mx-auto mt-1 max-w-md text-sm text-slate-500">{message}</p>
-      {action && <div className="mt-4 flex justify-center">{action}</div>}
+      <h3 className="relative text-base font-semibold text-navy-800">{title}</h3>
+      <p className="relative mx-auto mt-1 max-w-md text-sm text-slate-500">{message}</p>
+      {action && <div className="relative mt-5 flex justify-center">{action}</div>}
     </div>
   );
 }
@@ -63,13 +70,13 @@ export function EmptyState({
 /* ------------------------------------------------------------------ chips -- */
 
 const TONE_STYLES = {
-  navy: 'bg-navy-50 text-navy-700',
-  teal: 'bg-teal-50 text-teal-800',
-  gold: 'bg-gold-100 text-gold-600',
-  green: 'bg-green-50 text-success',
-  amber: 'bg-amber-50 text-amber-700',
-  red: 'bg-red-50 text-urgent',
-  slate: 'bg-slate-100 text-slate-600',
+  navy: 'bg-navy-50 text-navy-700 ring-navy-200/70',
+  teal: 'bg-teal-50 text-teal-800 ring-teal-200/70',
+  gold: 'bg-gold-100 text-amber-800 ring-amber-200/80',
+  green: 'bg-green-50 text-green-700 ring-green-200/80',
+  amber: 'bg-amber-50 text-amber-700 ring-amber-200/80',
+  red: 'bg-red-50 text-urgent ring-red-200/80',
+  slate: 'bg-slate-100 text-slate-600 ring-slate-200',
 } as const;
 
 export type Tone = keyof typeof TONE_STYLES;
@@ -542,32 +549,37 @@ export function StatCard({
   label: string;
   value: string | number;
   detail?: string;
-  tone?: 'navy' | 'teal' | 'amber' | 'red';
+  tone?: 'navy' | 'teal' | 'amber' | 'red' | 'blue' | 'green';
   onClick?: () => void;
 }) {
   const accents = {
-    navy: 'text-navy',
-    teal: 'text-teal',
-    amber: 'text-amber-600',
-    red: 'text-urgent',
+    navy: { text: 'text-navy-700', bar: 'from-navy-600 to-navy-200', wash: 'from-navy-50' },
+    blue: { text: 'text-sky-700', bar: 'from-sky-600 to-sky-200', wash: 'from-sky-50' },
+    green: { text: 'text-emerald-700', bar: 'from-emerald-600 to-emerald-200', wash: 'from-emerald-50' },
+    teal: { text: 'text-teal-700', bar: 'from-teal to-teal-200', wash: 'from-teal-50' },
+    amber: { text: 'text-amber-600', bar: 'from-amber-500 to-amber-200', wash: 'from-amber-50' },
+    red: { text: 'text-urgent', bar: 'from-urgent to-red-300', wash: 'from-red-50' },
   } as const;
+  const accent = accents[tone];
 
   const content = (
     <>
-      <p className="text-xs font-bold uppercase tracking-wide text-slate-500">{label}</p>
-      <p className={`mt-1 text-3xl font-bold ${accents[tone]}`}>{value}</p>
-      {detail && <p className="mt-1 text-xs text-slate-500">{detail}</p>}
+      <span className={`absolute inset-x-0 top-0 h-1 bg-gradient-to-r ${accent.bar}`} aria-hidden="true" />
+      <span className={`pointer-events-none absolute inset-0 bg-gradient-to-br ${accent.wash} to-transparent to-60% opacity-70`} aria-hidden="true" />
+      <span className="relative block text-xs font-bold uppercase tracking-wide text-slate-500">{label}</span>
+      <span className={`relative mt-1.5 block text-3xl font-bold tabular-nums tracking-tight ${accent.text}`}>{value}</span>
+      {detail && <span className="relative mt-1 block text-xs text-slate-500">{detail}</span>}
     </>
   );
 
   if (onClick) {
     return (
-      <button type="button" onClick={onClick} className="card-interactive p-4 text-left">
+      <button type="button" onClick={onClick} className="card-interactive relative overflow-hidden p-4 pt-5 text-left">
         {content}
       </button>
     );
   }
-  return <div className="card p-4">{content}</div>;
+  return <div className="card relative overflow-hidden p-4 pt-5">{content}</div>;
 }
 
 export function Pagination({
@@ -627,8 +639,8 @@ export function Avatar({ name, tone = 'navy' }: { name: string; tone?: 'navy' | 
     .join('');
   return (
     <span
-      className={`grid h-10 w-10 shrink-0 place-items-center rounded-full text-sm font-bold text-white ${
-        tone === 'navy' ? 'bg-navy' : 'bg-teal'
+      className={`grid h-10 w-10 shrink-0 place-items-center rounded-full bg-gradient-to-br text-sm font-bold text-white shadow-sm ring-2 ring-white/20 ${
+        tone === 'navy' ? 'from-navy-600 to-navy-800' : 'from-teal to-teal-800'
       }`}
       aria-hidden="true"
     >

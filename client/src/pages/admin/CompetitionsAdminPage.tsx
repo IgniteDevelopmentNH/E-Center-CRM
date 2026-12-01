@@ -5,6 +5,8 @@ import { QuestionsEditor, draftQuestionsFrom, questionsPayload } from '../../com
 import type { DraftQuestion } from '../../components/eventOptions.tsx';
 import { ConfirmDialog, Modal } from '../../components/overlays.tsx';
 import { CompetitionBanner } from '../../components/competition.tsx';
+import { ImagePicker, NO_IMAGE_CHANGE, applyImageChoice } from '../../components/ImagePicker.tsx';
+import type { ImageChoice } from '../../components/ImagePicker.tsx';
 import { FormattedTextArea } from '../../components/richText.tsx';
 import { Checkbox, Chip, EmptyState, ErrorBlock, Field, LoadingBlock, TextInput } from '../../components/ui.tsx';
 import type { Tone } from '../../components/ui.tsx';
@@ -160,7 +162,7 @@ function CompetitionEditor({
   const [rubric, setRubric] = useState<CriterionDraft[]>(
     (competition?.rubric ?? []).map((c) => ({ key: nextKey++, id: c.id, label: c.label, description: c.description ?? '', maxScore: String(c.maxScore) })),
   );
-  const [image, setImage] = useState<File | null>(null);
+  const [image, setImage] = useState<ImageChoice>(NO_IMAGE_CHANGE);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ message: string; field?: string } | null>(null);
   const errorFor = (field: string) => (error?.field === field ? error.message : null);
@@ -196,12 +198,11 @@ function CompetitionEditor({
       if (competition && publish && saved.status !== 'published') {
         saved = (await api.post<{ competition: Competition }>(`/admin/competitions/${saved.id}/publish`)).competition;
       }
-      if (image) {
-        const form = new FormData();
-        form.set('file', image);
-        await api.post(`/admin/competitions/${saved.id}/image`, form);
-      }
-      toast.success(publish ? 'Competition published.' : 'Saved.');
+      await applyImageChoice(image, !!competition?.imageUrl, {
+        upload: (form) => api.post(`/admin/competitions/${saved.id}/image`, form),
+        remove: () => api.delete(`/admin/competitions/${saved.id}/image`),
+      });
+      toast.success(publish && competition?.status !== 'published' ? 'Competition published.' : 'Saved.');
       onSaved();
     } catch (caught) {
       setError(caught instanceof ApiError ? { message: caught.message, field: caught.field } : { message: 'Could not save.' });
@@ -235,6 +236,14 @@ function CompetitionEditor({
         <Field label="Summary" hint="One or two lines shown in the list." error={errorFor('Summary')}>
           <TextInput value={summary} onChange={(e) => setSummary(e.target.value)} maxLength={300} />
         </Field>
+        <ImagePicker
+          label="Cover image"
+          currentUrl={competition?.imageUrl}
+          value={image}
+          onChange={setImage}
+          hint="Optional. Shown on the competition's card and page. JPEG, PNG or WebP, up to 5 MB."
+          error={errorFor('File')}
+        />
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Prize" error={errorFor('Prize')}>
             <TextInput value={prize} onChange={(e) => setPrize(e.target.value)} maxLength={300} placeholder="e.g. $10,000 in seed funding" />
@@ -318,18 +327,6 @@ function CompetitionEditor({
           <RubricEditor value={rubric} onChange={setRubric} error={errorFor('Rubric')} />
         </fieldset>
 
-        <div>
-          <p className="label">Image</p>
-          {competition?.imageUrl && !image && <img src={competition.imageUrl} alt="" className="mb-2 h-16 w-28 rounded-lg object-cover" />}
-          <input
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            onChange={(e) => setImage(e.target.files?.[0] ?? null)}
-            className="block w-full text-sm text-slate-600 file:mr-3 file:min-h-[40px] file:rounded-lg file:border-0 file:bg-navy-50 file:px-3 file:font-semibold file:text-navy-700"
-            aria-label="Choose an image"
-          />
-          {errorFor('File') && <p className="mt-1 text-xs font-semibold text-urgent">{errorFor('File')}</p>}
-        </div>
         {error && !error.field && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm font-semibold text-urgent" role="alert">{error.message}</p>}
       </form>
     </Modal>

@@ -1,3 +1,7 @@
+import {
+  BookUser, Building2, CalendarDays, LayoutDashboard, ListChecks, Newspaper, NotebookPen, Settings, Trophy, UserCheck, Users,
+} from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import { Suspense, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
@@ -8,18 +12,18 @@ import type { SearchResponse } from '../lib/types.ts';
 import { useAuth } from '../state/AuthContext.tsx';
 import { Avatar, Chip, Spinner } from './ui.tsx';
 
-const TABS = [
-  { to: '/admin', label: 'Dashboard', icon: '▦' },
-  { to: '/admin/contacts', label: 'Contacts', icon: '☺' },
-  { to: '/admin/notes', label: 'Notes', icon: '✎' },
-  { to: '/admin/tasks', label: 'Follow-ups', icon: '✓' },
-  { to: '/admin/organizations', label: 'Organizations', icon: '⌂' },
-  { to: '/admin/events', label: 'Events', icon: '▣' },
-  { to: '/admin/posts', label: 'Feed events', icon: '▤' },
-  { to: '/admin/members', label: 'Members', icon: '◎' },
-  { to: '/admin/groups', label: 'Groups', icon: '⊕' },
-  { to: '/admin/competitions', label: 'Competitions', icon: '★' },
-  { to: '/admin/settings', label: 'Settings', icon: '⚙' },
+const TABS: { to: string; label: string; Icon: LucideIcon }[] = [
+  { to: '/admin', label: 'Dashboard', Icon: LayoutDashboard },
+  { to: '/admin/contacts', label: 'Contacts', Icon: BookUser },
+  { to: '/admin/notes', label: 'Notes', Icon: NotebookPen },
+  { to: '/admin/tasks', label: 'Follow-ups', Icon: ListChecks },
+  { to: '/admin/organizations', label: 'Organizations', Icon: Building2 },
+  { to: '/admin/events', label: 'Events', Icon: CalendarDays },
+  { to: '/admin/posts', label: 'Feed events', Icon: Newspaper },
+  { to: '/admin/members', label: 'Members', Icon: UserCheck },
+  { to: '/admin/groups', label: 'Groups', Icon: Users },
+  { to: '/admin/competitions', label: 'Competitions', Icon: Trophy },
+  { to: '/admin/settings', label: 'Settings', Icon: Settings },
 ];
 
 /** Member posts waiting for approval, refreshed on navigation and every minute. */
@@ -66,7 +70,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="theme-crm flex min-h-dvh flex-col">
-      <header className="sticky top-0 z-40 bg-navy text-white shadow-raised">
+      <header className="app-header sticky top-0 z-40">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-3 px-4 py-3 sm:flex-nowrap">
           <Link to="/admin" className="flex shrink-0 items-center gap-3" aria-label="UNH ECenter CRM home">
             <img src="/unh-logo.svg" alt="University of New Hampshire" className="h-8 w-auto sm:h-9" />
@@ -104,7 +108,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   aria-label="Close menu"
                 />
                 <div
-                  className="absolute right-0 z-20 mt-1 w-60 overflow-hidden rounded-lg border border-slate-200 bg-white text-slate-700 shadow-raised"
+                  className="menu-panel absolute right-0 z-20 mt-1 w-60"
                   role="menu"
                 >
                   <div className="border-b border-slate-100 px-4 py-3">
@@ -151,7 +155,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 end={tab.to === '/admin'}
                 className={({ isActive }) => `tab-link ${isActive ? 'tab-link-active' : ''}`}
               >
-                <span aria-hidden="true">{tab.icon}</span>
+                <tab.Icon className="h-4 w-4 shrink-0 opacity-90" aria-hidden="true" />
                 {tab.label}
                 {tab.to === '/admin/posts' && pendingPosts > 0 && (
                   <span className="rounded-full bg-gold px-1.5 text-[11px] font-bold text-navy-900" aria-label={`${pendingPosts} awaiting approval`}>

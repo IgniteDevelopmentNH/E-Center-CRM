@@ -3,6 +3,8 @@ import type { FormEvent } from 'react';
 import { Combobox } from '../../components/Combobox.tsx';
 import { AudienceField, EventOptionsFields, GuestVisibilityField, ResponsesButton, eventOptionsFrom, questionsPayload } from '../../components/eventOptions.tsx';
 import { MentionTextarea, plainText } from '../../components/mentions.tsx';
+import { ImagePicker, NO_IMAGE_CHANGE } from '../../components/ImagePicker.tsx';
+import type { ImageChoice } from '../../components/ImagePicker.tsx';
 import { ConfirmDialog, Modal } from '../../components/overlays.tsx';
 import { Checkbox, Chip, EmptyState, ErrorBlock, Field, LoadingBlock, Pagination, TextArea, TextInput } from '../../components/ui.tsx';
 import type { Tone } from '../../components/ui.tsx';
@@ -304,8 +306,7 @@ function PostEditor({ post, onClose, onSaved }: { post: AdminPost | null; onClos
   const [audience, setAudience] = useState<'everyone' | 'groups'>(post?.audience ?? 'everyone');
   const [groupIds, setGroupIds] = useState<string[]>(post?.groups.map((g) => g.id) ?? []);
   const [notify, setNotify] = useState(false);
-  const [image, setImage] = useState<File | null>(null);
-  const [removeImage, setRemoveImage] = useState(false);
+  const [image, setImage] = useState<ImageChoice>(NO_IMAGE_CHANGE);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ message: string; field?: string } | null>(null);
   // Once created, later saves (e.g. a retry after an image upload error) update the same post.
@@ -344,11 +345,11 @@ function PostEditor({ post, onClose, onSaved }: { post: AdminPost | null; onClos
         ? (await api.put<{ post: AdminPost }>(`/admin/posts/${savedId.current}`, payload)).post
         : (await api.post<{ post: AdminPost }>('/admin/posts', payload)).post;
       savedId.current = saved.id;
-      if (image) {
+      if (image.file) {
         const form = new FormData();
-        form.set('file', image);
+        form.set('file', image.file);
         await api.post(`/admin/posts/${saved.id}/image`, form);
-      } else if (removeImage && post?.imageUrl) {
+      } else if (image.remove && post?.imageUrl) {
         await api.delete(`/admin/posts/${saved.id}/image`);
       }
       if (publish && saved.status !== 'published') await api.post(`/admin/posts/${saved.id}/publish`);
@@ -433,24 +434,13 @@ function PostEditor({ post, onClose, onSaved }: { post: AdminPost | null; onClos
         <AudienceField audience={audience} onAudience={setAudience} groupIds={groupIds} onGroupIds={setGroupIds} allGroups error={errorFor('Groups')} />
         {audience === 'everyone' && <GuestVisibilityField value={guestVisible} onChange={setGuestVisible} />}
 
-        <div>
-          <p className="label">Image</p>
-          {post?.imageUrl && !removeImage && !image && (
-            <div className="mb-2 flex items-center gap-3">
-              <img src={post.imageUrl} alt="" className="h-16 w-28 rounded-lg object-cover" />
-              <button type="button" className="btn-quiet" onClick={() => setRemoveImage(true)}>Remove image</button>
-            </div>
-          )}
-          <input
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            onChange={(e) => setImage(e.target.files?.[0] ?? null)}
-            className="block w-full text-sm text-slate-600 file:mr-3 file:min-h-[40px] file:rounded-lg file:border-0 file:bg-navy-50 file:px-3 file:font-semibold file:text-navy-700"
-            aria-label="Choose an image"
-          />
-          <p className="mt-1 text-xs text-slate-500">Optional. JPEG, PNG or WebP, up to 5 MB.</p>
-          {errorFor('File') && <p className="mt-1 text-xs font-semibold text-urgent">{errorFor('File')}</p>}
-        </div>
+        <ImagePicker
+          currentUrl={post?.imageUrl}
+          value={image}
+          onChange={setImage}
+          hint="Optional. JPEG, PNG or WebP, up to 5 MB."
+          error={errorFor('File')}
+        />
         {error && !error.field && (
           <p className="rounded-lg bg-red-50 px-3 py-2 text-sm font-semibold text-urgent" role="alert">{error.message}</p>
         )}

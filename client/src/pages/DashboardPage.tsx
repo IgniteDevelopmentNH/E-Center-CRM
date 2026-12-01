@@ -49,28 +49,49 @@ export function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      <header>
-        <h1 className="text-2xl font-bold text-navy-800">Good to see you, {firstName}</h1>
-        <p className="mt-0.5 text-sm text-slate-500">
-          The ECenter at a glance - what needs attention, and what is coming up.
+      <header className="app-header relative overflow-hidden rounded-3xl px-5 py-6 shadow-raised sm:px-7 sm:py-7">
+        <svg className="pointer-events-none absolute inset-0 h-full w-full opacity-[0.07]" aria-hidden="true">
+          <defs>
+            <pattern id="dash-grid" width="22" height="22" patternUnits="userSpaceOnUse">
+              <path d="M22 0H0v22" fill="none" stroke="white" strokeWidth="1" />
+            </pattern>
+          </defs>
+          <rect width="100%" height="100%" fill="url(#dash-grid)" />
+        </svg>
+        <div className="pointer-events-none absolute -right-16 -top-20 h-64 w-64 rounded-full bg-teal/30 blur-3xl" aria-hidden="true" />
+        <p className="relative text-xs font-bold uppercase tracking-[0.18em] text-gold">
+          {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
+        </p>
+        <h1 className="relative mt-1 text-2xl font-bold sm:text-3xl">
+          {(() => {
+            const hour = new Date().getHours();
+            return hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+          })()}
+          , {firstName}
+        </h1>
+        <p className="relative mt-1 max-w-xl text-sm text-white/75">
+          The ECenter at a glance: what needs attention, and what is coming up.
         </p>
       </header>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard
           label="Active contacts"
+          tone="teal"
           value={stats.activeContacts}
           detail={`${stats.totalContacts} total · ${stats.organizations} organizations`}
           onClick={() => navigate('/admin/contacts?status=active')}
         />
         <StatCard
           label="Due this week"
+          tone="amber"
           value={stats.tasksDueThisWeek}
           detail="Next 7 days"
           onClick={() => navigate('/admin/tasks')}
         />
         <StatCard
           label="Upcoming events"
+          tone="blue"
           value={stats.upcomingEvents}
           detail={
             stats.nextEventAt
@@ -81,6 +102,7 @@ export function DashboardPage() {
         />
         <StatCard
           label="Team members"
+          tone="green"
           value={stats.teamMembers}
           detail="Shared visibility"
           onClick={() => navigate('/admin/settings')}
@@ -89,7 +111,7 @@ export function DashboardPage() {
 
       {data.overdueTasks.length > 0 && (
         <section className="card overflow-hidden border-urgent/40">
-          <div className="flex items-center gap-2 bg-urgent px-4 py-2.5 text-white">
+          <div className="flex items-center gap-2 bg-gradient-to-r from-urgent to-red-500 px-4 py-2.5 text-white">
             <span aria-hidden="true">!</span>
             <h2 className="text-sm font-bold uppercase tracking-wide">
               {data.overdueTasks.length} overdue follow-up{data.overdueTasks.length === 1 ? '' : 's'}

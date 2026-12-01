@@ -42,6 +42,26 @@
     @apply bg-slate-50 text-slate-800 font-sans antialiased;
     overflow-x: clip;
     overscroll-behavior: none;
+    /* A soft wash of the theme colour behind the top of every page. */
+    background-image:
+      radial-gradient(70rem 28rem at 15% -8rem, rgb(var(--navy-100) / 0.55), transparent 70%),
+      radial-gradient(50rem 24rem at 95% -6rem, rgb(0 128 128 / 0.08), transparent 70%);
+    background-repeat: no-repeat;
+    /* Inter's straight-sided "1" and open digits read better in tables and stats. */
+    font-feature-settings: 'cv05', 'cv08', 'ss03';
+  }
+
+  h1,
+  h2,
+  h3 {
+    letter-spacing: -0.015em;
+  }
+  h1 {
+    letter-spacing: -0.025em;
+  }
+
+  ::selection {
+    @apply bg-teal-100 text-navy-900;
   }
 
   /*
@@ -82,11 +102,12 @@
 
 @layer components {
   .card {
-    @apply rounded-xl border border-slate-200 bg-white shadow-card;
+    @apply rounded-2xl border border-slate-200/80 bg-white shadow-card;
   }
 
   .card-interactive {
-    @apply card cursor-pointer transition hover:border-navy-200 hover:shadow-raised focus-visible:border-navy-200;
+    @apply card cursor-pointer transition duration-200 hover:-translate-y-0.5 hover:border-navy-200
+      hover:shadow-raised focus-visible:border-navy-200;
   }
 
   .label {
@@ -94,52 +115,74 @@
   }
 
   .input {
-    @apply block w-full min-h-[44px] rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm
-      text-slate-800 placeholder:text-slate-400 focus:border-teal focus:outline-none
-      focus:ring-2 focus:ring-teal/30 disabled:bg-slate-100 disabled:text-slate-500;
+    @apply block w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm
+      text-slate-800 shadow-sm shadow-slate-900/[0.03] transition placeholder:text-slate-400
+      hover:border-slate-400 focus:border-teal focus:outline-none focus:ring-4 focus:ring-teal/15
+      disabled:bg-slate-100 disabled:text-slate-500;
   }
 
   .input-error {
-    @apply border-urgent focus:border-urgent focus:ring-urgent/30;
+    @apply border-urgent focus:border-urgent focus:ring-urgent/20;
   }
 
   /* Minimum 44x44 touch targets throughout. */
   .btn {
-    @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg px-4 py-2
-      text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-60;
+    @apply inline-flex min-h-[44px] select-none items-center justify-center gap-2 rounded-xl px-4 py-2
+      text-sm font-semibold transition duration-150 active:scale-[0.98]
+      disabled:cursor-not-allowed disabled:opacity-60 disabled:active:scale-100;
   }
 
   .btn-primary {
-    @apply btn bg-navy text-white hover:bg-navy-600 active:bg-navy-800;
+    @apply btn bg-gradient-to-b from-navy-600 to-navy-700 text-white shadow-sm shadow-navy-900/25
+      ring-1 ring-inset ring-white/10 hover:from-navy-700 hover:to-navy-800 hover:shadow-md;
   }
 
   .btn-secondary {
-    @apply btn bg-teal text-white hover:bg-teal-700 active:bg-teal-800;
+    @apply btn bg-gradient-to-b from-teal to-teal-700 text-white shadow-sm shadow-teal-800/25
+      ring-1 ring-inset ring-white/10 hover:from-teal-700 hover:to-teal-800 hover:shadow-md;
   }
 
   .btn-ghost {
-    @apply btn border border-slate-300 bg-white text-navy-800 hover:border-navy-200 hover:bg-navy-50;
+    @apply btn border border-slate-300 bg-white text-navy-800 shadow-sm shadow-slate-900/[0.04]
+      hover:border-navy-200 hover:bg-navy-50;
   }
 
   .btn-danger {
-    @apply btn bg-urgent text-white hover:brightness-95;
+    @apply btn bg-gradient-to-b from-red-500 to-urgent text-white shadow-sm shadow-red-900/20 hover:brightness-95;
   }
 
   .btn-quiet {
-    @apply btn min-h-0 px-2 py-1 text-sm text-slate-500 hover:bg-slate-100 hover:text-navy-800;
+    @apply btn min-h-0 rounded-lg px-2 py-1 text-sm text-slate-500 hover:bg-slate-100 hover:text-navy-800 active:scale-100;
   }
 
   .chip {
-    @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold;
+    @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset;
   }
 
+  /* Header navigation: rounded pills on the dark bar. */
   .tab-link {
-    @apply flex min-h-[44px] items-center gap-2 whitespace-nowrap border-b-2 border-transparent px-3
-      text-sm font-semibold text-navy-100 transition hover:border-navy-200 hover:text-white;
+    @apply my-1.5 flex min-h-[38px] items-center gap-2 whitespace-nowrap rounded-lg px-3
+      text-sm font-semibold text-white/70 transition hover:bg-white/10 hover:text-white;
   }
 
   .tab-link-active {
-    @apply border-gold text-white;
+    @apply bg-white/[0.14] text-white shadow-glow;
+  }
+
+  /* The dark header bars, with a hairline highlight along the bottom. */
+  .app-header {
+    @apply bg-gradient-to-r from-navy-900 via-navy-800 to-navy-700 text-white;
+    box-shadow: 0 1px 0 rgb(255 255 255 / 0.06) inset, 0 6px 20px -10px rgb(0 0 0 / 0.45);
+  }
+
+  /* Dropdown menus. */
+  .menu-panel {
+    @apply overflow-hidden rounded-2xl border border-slate-200/80 bg-white text-slate-700 shadow-raised animate-pop-in;
+  }
+
+  /* Page titles. */
+  .page-title {
+    @apply text-2xl font-bold text-navy-800 sm:text-[1.75rem];
   }
 
   /*

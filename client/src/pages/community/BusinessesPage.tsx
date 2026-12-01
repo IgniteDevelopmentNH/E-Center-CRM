@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { ImagePicker, NO_IMAGE_CHANGE, applyImageChoice } from '../../components/ImagePicker.tsx';
+import type { ImageChoice } from '../../components/ImagePicker.tsx';
 import { MemberAvatar, accountTypeLabel } from '../../components/community.tsx';
 import { Modal } from '../../components/overlays.tsx';
 import { Checkbox, EmptyState, ErrorBlock, Field, LoadingBlock, TextArea, TextInput } from '../../components/ui.tsx';
@@ -92,7 +94,7 @@ export function BusinessEditor({
   const [hiringDetails, setHiringDetails] = useState(business?.hiringDetails ?? '');
   const [networking, setNetworking] = useState(business?.networking ?? false);
   const [lookingFor, setLookingFor] = useState(business?.lookingFor ?? '');
-  const [logo, setLogo] = useState<File | null>(null);
+  const [logo, setLogo] = useState<ImageChoice>(NO_IMAGE_CHANGE);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ message: string; field?: string } | null>(null);
   const errorFor = (field: string) => (error?.field === field ? error.message : null);
@@ -106,11 +108,12 @@ export function BusinessEditor({
       let saved = business
         ? (await api.put<{ business: Business }>(`/community/businesses/${business.id}`, payload)).business
         : (await api.post<{ business: Business }>('/community/businesses', payload)).business;
-      if (logo) {
-        const form = new FormData();
-        form.set('file', logo);
-        saved = (await api.post<{ business: Business }>(`/community/businesses/${saved.id}/logo`, form)).business;
-      }
+      const id = saved.id;
+      const withLogo = await applyImageChoice(logo, !!business?.logoUrl, {
+        upload: (form) => api.post<{ business: Business }>(`/community/businesses/${id}/logo`, form),
+        remove: () => api.delete<{ business: Business }>(`/community/businesses/${id}/logo`),
+      });
+      if (withLogo) saved = withLogo.business;
       onSaved(saved);
     } catch (caught) {
       setError(caught instanceof ApiError ? { message: caught.message, field: caught.field } : { message: 'Could not save.' });
@@ -171,19 +174,15 @@ export function BusinessEditor({
           )}
         </div>
 
-        <div>
-          <p className="label">Profile picture / logo</p>
-          {business?.logoUrl && !logo && <img src={business.logoUrl} alt="" className="mb-2 h-16 w-16 rounded-xl object-cover" />}
-          <input
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            onChange={(e) => setLogo(e.target.files?.[0] ?? null)}
-            className="block w-full text-sm text-slate-600 file:mr-3 file:min-h-[40px] file:rounded-lg file:border-0 file:bg-navy-50 file:px-3 file:font-semibold file:text-navy-700"
-            aria-label="Choose a logo"
-          />
-          <p className="mt-1 text-xs text-slate-500">JPEG, PNG or WebP, up to 5 MB. Add more photos from the business page.</p>
-          {errorFor('File') && <p className="mt-1 text-xs font-semibold text-urgent">{errorFor('File')}</p>}
-        </div>
+        <ImagePicker
+          label="Profile picture / logo"
+          shape="square"
+          currentUrl={business?.logoUrl}
+          value={logo}
+          onChange={setLogo}
+          hint="JPEG, PNG or WebP, up to 5 MB. Add more photos from the business page."
+          error={errorFor('File')}
+        />
         {error && !error.field && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm font-semibold text-urgent" role="alert">{error.message}</p>}
       </form>
     </Modal>

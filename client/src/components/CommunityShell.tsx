@@ -167,7 +167,7 @@ export function CommunityShell({ children }: { children: ReactNode }) {
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-2 focus:z-50 focus:rounded focus:bg-white focus:px-3 focus:py-2 focus:text-navy">
         Skip to content
       </a>
-      <header className="sticky top-0 z-40 bg-navy text-white shadow-raised" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
+      <header className="app-header sticky top-0 z-40" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
         <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-2.5 md:py-3">
           <Link to="/" className="flex shrink-0 items-center gap-3" aria-label="UNH ECenter community home">
             <img src="/unh-logo.svg" alt="University of New Hampshire" className="h-7 w-auto sm:h-9" />
@@ -182,7 +182,7 @@ export function CommunityShell({ children }: { children: ReactNode }) {
                   key={item.to}
                   to={item.to}
                   end={item.to === '/'}
-                  className={({ isActive }) => `tab-link px-2.5 ${isActive ? 'border-teal-200 text-white' : ''}`}
+                  className={({ isActive }) => `tab-link px-2.5 ${isActive ? 'tab-link-active' : ''}`}
                 >
                   {item.label}
                   {!!item.badge && (
@@ -200,7 +200,7 @@ export function CommunityShell({ children }: { children: ReactNode }) {
               <Link to="/login" className="inline-flex min-h-[40px] items-center rounded-lg px-3 text-sm font-semibold hover:bg-white/10">
                 Sign in
               </Link>
-              <Link to="/signup" className="inline-flex min-h-[40px] items-center rounded-lg bg-teal px-3 text-sm font-semibold text-white hover:bg-teal-700">
+              <Link to="/signup" className="inline-flex min-h-[40px] items-center rounded-xl bg-gradient-to-b from-teal to-teal-700 px-4 text-sm font-semibold text-white shadow-sm ring-1 ring-inset ring-white/15 hover:from-teal-700 hover:to-teal-800">
                 Join
               </Link>
             </div>
@@ -227,7 +227,7 @@ export function CommunityShell({ children }: { children: ReactNode }) {
             {menuOpen && (
               <>
                 <button type="button" className="fixed inset-0 z-10 cursor-default" onClick={() => setMenuOpen(false)} aria-label="Close menu" tabIndex={-1} />
-                <div className="absolute right-0 z-20 mt-1 w-64 overflow-hidden rounded-lg border border-slate-200 bg-white text-slate-700 shadow-raised" role="menu">
+                <div className="menu-panel absolute right-0 z-20 mt-1 w-64" role="menu">
                   <div className="border-b border-slate-100 px-4 py-3">
                     <p className="truncate text-sm font-semibold text-navy-800">{displayName}</p>
                     {subtitle && <p className="text-xs font-medium text-teal-700">{subtitle}</p>}

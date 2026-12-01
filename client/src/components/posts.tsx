@@ -19,6 +19,8 @@ import {
   questionsPayload,
 } from './eventOptions.tsx';
 import { MentionTextarea, RichText } from './mentions.tsx';
+import { ImagePicker, NO_IMAGE_CHANGE } from './ImagePicker.tsx';
+import type { ImageChoice } from './ImagePicker.tsx';
 import { Modal } from './overlays.tsx';
 import { Checkbox, Field, TextArea, TextInput } from './ui.tsx';
 
@@ -784,8 +786,7 @@ export function MemberPostEditor({
   const [guestVisible, setGuestVisible] = useState(post?.guestVisible ?? true);
   const [audience, setAudience] = useState<'everyone' | 'groups'>(post?.audience ?? defaultAudience);
   const [groupIds, setGroupIds] = useState<string[]>(post?.groups.map((g) => g.id) ?? defaultGroupIds);
-  const [image, setImage] = useState<File | null>(null);
-  const [removeImage, setRemoveImage] = useState(false);
+  const [image, setImage] = useState<ImageChoice>(NO_IMAGE_CHANGE);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ message: string; field?: string } | null>(null);
   const savedId = useRef<string | null>(post?.id ?? null);
@@ -817,11 +818,11 @@ export function MemberPostEditor({
         ? (await api.put<{ post: FeedPost }>(`/community/posts/${savedId.current}`, payload)).post
         : (await api.post<{ post: FeedPost }>('/community/posts', payload)).post;
       savedId.current = saved.id;
-      if (image) {
+      if (image.file) {
         const form = new FormData();
-        form.set('file', image);
+        form.set('file', image.file);
         saved = (await api.post<{ post: FeedPost }>(`/community/posts/${saved.id}/image`, form)).post;
-      } else if (removeImage && post?.imageUrl) {
+      } else if (image.remove && post?.imageUrl) {
         saved = (await api.delete<{ post: FeedPost }>(`/community/posts/${saved.id}/image`)).post;
       }
       toast.success(saved.status === 'pending' ? 'Sent to the ECenter for approval.' : 'Added to the feed.');
@@ -883,24 +884,13 @@ export function MemberPostEditor({
         <AudienceField audience={audience} onAudience={setAudience} groupIds={groupIds} onGroupIds={setGroupIds} error={errorFor('Groups')} />
         {audience === 'everyone' && <GuestVisibilityField value={guestVisible} onChange={setGuestVisible} />}
 
-        <div>
-          <p className="label">Image</p>
-          {post?.imageUrl && !removeImage && !image && (
-            <div className="mb-2 flex items-center gap-3">
-              <img src={post.imageUrl} alt="" className="h-16 w-28 rounded-lg object-cover" />
-              <button type="button" className="btn-quiet" onClick={() => setRemoveImage(true)}>Remove image</button>
-            </div>
-          )}
-          <input
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            onChange={(e) => setImage(e.target.files?.[0] ?? null)}
-            className="block w-full text-sm text-slate-600 file:mr-3 file:min-h-[40px] file:rounded-lg file:border-0 file:bg-navy-50 file:px-3 file:font-semibold file:text-navy-700"
-            aria-label="Choose an image"
-          />
-          <p className="mt-1 text-xs text-slate-500">Optional. JPEG, PNG or WebP, up to 5 MB.</p>
-          {errorFor('File') && <p className="mt-1 text-xs font-semibold text-urgent">{errorFor('File')}</p>}
-        </div>
+        <ImagePicker
+          currentUrl={post?.imageUrl}
+          value={image}
+          onChange={setImage}
+          hint="Optional. JPEG, PNG or WebP, up to 5 MB."
+          error={errorFor('File')}
+        />
 
         {error && !error.field && (
           <p className="rounded-lg bg-red-50 px-3 py-2 text-sm font-semibold text-urgent" role="alert">{error.message}</p>
