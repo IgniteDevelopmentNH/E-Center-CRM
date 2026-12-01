@@ -12,7 +12,8 @@ import type { SearchResponse } from '../lib/types.ts';
 import { useAuth } from '../state/AuthContext.tsx';
 import { Avatar, Chip, Spinner } from './ui.tsx';
 
-const TABS: { to: string; label: string; Icon: LucideIcon }[] = [
+/** `menuOnDesktop`: on wide screens this lives in the profile menu instead, so the tabs fit on one row. */
+const TABS: { to: string; label: string; Icon: LucideIcon; menuOnDesktop?: boolean }[] = [
   { to: '/admin', label: 'Dashboard', Icon: LayoutDashboard },
   { to: '/admin/contacts', label: 'Contacts', Icon: BookUser },
   { to: '/admin/notes', label: 'Notes', Icon: NotebookPen },
@@ -23,7 +24,7 @@ const TABS: { to: string; label: string; Icon: LucideIcon }[] = [
   { to: '/admin/members', label: 'Members', Icon: UserCheck },
   { to: '/admin/groups', label: 'Groups', Icon: Users },
   { to: '/admin/competitions', label: 'Competitions', Icon: Trophy },
-  { to: '/admin/settings', label: 'Settings', Icon: Settings },
+  { to: '/admin/settings', label: 'Settings', Icon: Settings, menuOnDesktop: true },
 ];
 
 /** Member posts waiting for approval, refreshed on navigation and every minute. */
@@ -147,15 +148,19 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
 
         <nav className="mx-auto max-w-7xl px-4" aria-label="Main">
-          <div className="scroll-x flex gap-1">
+          {/* Phones/tablets: swipe sideways with no visible bar. Desktop: tabs wrap, never scroll. */}
+          <div className="no-scrollbar -mx-1 flex gap-1 overflow-x-auto px-1 lg:flex-wrap lg:gap-x-0.5 lg:gap-y-0 lg:overflow-visible">
             {TABS.map((tab) => (
               <NavLink
                 key={tab.to}
                 to={tab.to}
                 end={tab.to === '/admin'}
-                className={({ isActive }) => `tab-link ${isActive ? 'tab-link-active' : ''}`}
+                className={({ isActive }) =>
+                  `tab-link lg:px-2.5 ${isActive ? 'tab-link-active' : ''} ${tab.menuOnDesktop && !isActive ? 'xl:hidden' : ''}`
+                }
               >
-                <tab.Icon className="h-4 w-4 shrink-0 opacity-90" aria-hidden="true" />
+                {/* Mid-width desktops drop the icons so every tab fits on one row. */}
+                <tab.Icon className="h-4 w-4 shrink-0 opacity-90 lg:hidden xl:block" aria-hidden="true" />
                 {tab.label}
                 {tab.to === '/admin/posts' && pendingPosts > 0 && (
                   <span className="rounded-full bg-gold px-1.5 text-[11px] font-bold text-navy-900" aria-label={`${pendingPosts} awaiting approval`}>
