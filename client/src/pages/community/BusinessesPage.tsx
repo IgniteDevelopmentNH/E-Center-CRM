@@ -73,7 +73,7 @@ export function BusinessCard({ business }: { business: Business }) {
 }
 
 /** Create or edit a business, then manage its logo and photos. */
-function BusinessEditor({
+export function BusinessEditor({
   business,
   onClose,
   onSaved,

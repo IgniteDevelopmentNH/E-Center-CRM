@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { BusinessBadge } from '../../components/competition.tsx';
 import { ConfirmDialog } from '../../components/overlays.tsx';
 import { Checkbox, Chip, EmptyState, ErrorBlock, Field, LoadingBlock, TextInput } from '../../components/ui.tsx';
 import { ApiError, api, downloadCsv } from '../../lib/api.ts';
@@ -206,8 +207,8 @@ function ApplicationsSection({ competition, version }: { competition: Competitio
                     {app.averageTotal === null ? '–' : index + 1}
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate font-semibold text-navy-800">{app.ventureName}</span>
-                    <span className="block truncate text-xs text-slate-500">
+                    <BusinessBadge business={app.business} fallbackName={app.ventureName} size="sm" />
+                    <span className="mt-1 block truncate pl-12 text-xs text-slate-500">
                       {app.applicant.name} · submitted {formatDate(app.submittedAt)}
                     </span>
                   </span>
@@ -223,8 +224,18 @@ function ApplicationsSection({ competition, version }: { competition: Competitio
 
                 {expanded && (
                   <div className="space-y-4 border-t border-slate-100 p-3 sm:p-4">
-                    <p className="text-sm text-slate-600">
+                    <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-600">
                       <a href={`mailto:${app.applicant.email}`} className="font-semibold text-teal-700 hover:underline">{app.applicant.email}</a>
+                      {app.business && (
+                        <a href={`/businesses/${app.business.id}`} target="_blank" rel="noopener noreferrer" className="font-semibold text-teal-700 hover:underline">
+                          Business profile <span aria-hidden="true">↗</span>
+                        </a>
+                      )}
+                      {app.business?.website && (
+                        <a href={app.business.website} target="_blank" rel="noopener noreferrer" className="font-semibold text-teal-700 hover:underline">
+                          Website <span aria-hidden="true">↗</span>
+                        </a>
+                      )}
                     </p>
 
                     {data.rubric.length > 0 && app.scores.length > 0 && (

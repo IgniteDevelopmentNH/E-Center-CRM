@@ -113,13 +113,25 @@ const RUBRIC = [
   { id: 'problem', label: 'Problem', description: 'Is the problem real and painful?', maxScore: 10 },
   { id: 'team', label: 'Team', description: null, maxScore: 5 },
 ];
-const GOOD = { ventureName: 'Wildcat Widgets', answers: { problem: 'Lost dorm keys', stage: 'Prototype' }, submit: true };
+const GOOD_ANSWERS = { problem: 'Lost dorm keys', stage: 'Prototype' };
+/** A complete, submitted application on behalf of a business. */
+const good = (businessId: string) => ({ businessId, answers: GOOD_ANSWERS, submit: true });
 
 let competitionId = '';
 let student: Member;
 let mentor: Member;
 let outsider: Member;
 let judge: Member;
+let studentBiz = '';
+let studentOtherBiz = '';
+let mentorBiz = '';
+let outsiderBiz = '';
+
+async function createBusiness(member: Member, name: string) {
+  const created = await api('POST', '/api/community/businesses', { name, tagline: `${name} tagline`, industry: 'Consumer' }, member.token);
+  assert.equal(created.status, 201, JSON.stringify(created.body));
+  return created.body.business.id as string;
+}
 
 before(async () => {
   const here = path.dirname(fileURLToPath(import.meta.url));
@@ -130,6 +142,10 @@ before(async () => {
   student = await createMember('student', 'Stella', 'Student', 'stella@example.org');
   mentor = await createMember('mentor', 'Manny', 'Mentor', 'manny@example.org');
   outsider = await createMember('student', 'Otis', 'Other', 'otis@example.org');
+  studentBiz = await createBusiness(student, 'Wildcat Widgets');
+  studentOtherBiz = await createBusiness(student, 'Second Venture');
+  mentorBiz = await createBusiness(mentor, 'Mentor Co');
+  outsiderBiz = await createBusiness(outsider, 'Draft Only');
 });
 
 after(() => {
@@ -183,40 +199,68 @@ describe('competition application setup', () => {
 
 describe('applying', () => {
   it('saves an incomplete draft, but submitting needs every required answer', async () => {
-    const draft = await api('PUT', `/api/community/competitions/${competitionId}/application`, { ventureName: '', answers: { problem: 'Half an idea' } }, student.token);
+    const draft = await api('PUT', `/api/community/competitions/${competitionId}/application`, { answers: { problem: 'Half an idea' } }, student.token);
     assert.equal(draft.status, 200, JSON.stringify(draft.body));
     assert.equal(draft.body.application.status, 'draft');
+    assert.equal(draft.body.application.business, null);
 
-    const missing = await api('PUT', `/api/community/competitions/${competitionId}/application`, { ventureName: 'Wildcat Widgets', answers: { problem: 'x' }, submit: true }, student.token);
+    const missing = await api('PUT', `/api/community/competitions/${competitionId}/application`, { businessId: studentBiz, answers: { problem: 'x' }, submit: true }, student.token);
     assert.equal(missing.status, 400);
     assert.match(missing.body.error, /What stage are you at/);
 
-    const badChoice = await api('PUT', `/api/community/competitions/${competitionId}/application`, { ...GOOD, answers: { problem: 'x', stage: 'IPO' } }, student.token);
+    const badChoice = await api('PUT', `/api/community/competitions/${competitionId}/application`, { ...good(studentBiz), answers: { problem: 'x', stage: 'IPO' } }, student.token);
     assert.equal(badChoice.status, 400);
   });
 
-  it('submits, then stays submitted while it is edited', async () => {
-    const submitted = await api('PUT', `/api/community/competitions/${competitionId}/application`, GOOD, student.token);
+  it('needs one of the applicant\'s own businesses to submit', async () => {
+    const none = await api('PUT', `/api/community/competitions/${competitionId}/application`, { answers: GOOD_ANSWERS, submit: true }, student.token);
+    assert.equal(none.status, 400);
+    assert.equal(none.body.field, 'Business');
+
+    const someoneElses = await api('PUT', `/api/community/competitions/${competitionId}/application`, good(mentorBiz), student.token);
+    assert.equal(someoneElses.status, 400);
+    assert.equal(someoneElses.body.field, 'Business');
+
+    const missingBiz = await api('PUT', `/api/community/competitions/${competitionId}/application`, good('no-such-business'), student.token);
+    assert.equal(missingBiz.status, 400);
+  });
+
+  it('submits with a business, then stays submitted while it is edited', async () => {
+    const submitted = await api('PUT', `/api/community/competitions/${competitionId}/application`, good(studentBiz), student.token);
     assert.equal(submitted.status, 200, JSON.stringify(submitted.body));
     assert.equal(submitted.body.application.status, 'submitted');
+    assert.equal(submitted.body.application.ventureName, 'Wildcat Widgets');
+    assert.equal(submitted.body.application.business.id, studentBiz);
+    assert.equal(submitted.body.application.business.tagline, 'Wildcat Widgets tagline');
     const firstSubmittedAt = submitted.body.application.submittedAt;
 
-    const edited = await api('PUT', `/api/community/competitions/${competitionId}/application`, { ventureName: 'Wildcat Widgets', answers: { ...GOOD.answers, extra: 'We have pilots' } }, student.token);
+    const edited = await api('PUT', `/api/community/competitions/${competitionId}/application`, { businessId: studentBiz, answers: { ...GOOD_ANSWERS, extra: 'We have pilots' } }, student.token);
     assert.equal(edited.body.application.status, 'submitted');
     assert.equal(edited.body.application.submittedAt, firstSubmittedAt);
     assert.equal(edited.body.application.answers.extra, 'We have pilots');
 
+    // Editing a submitted application still needs the business.
+    assert.equal((await api('PUT', `/api/community/competitions/${competitionId}/application`, { answers: GOOD_ANSWERS }, student.token)).status, 400);
+
+    // Switching to their other business is allowed; switch back for the rest of the suite.
+    const switched = await api('PUT', `/api/community/competitions/${competitionId}/application`, good(studentOtherBiz), student.token);
+    assert.equal(switched.body.application.ventureName, 'Second Venture');
+    await api('PUT', `/api/community/competitions/${competitionId}/application`, { ...good(studentBiz), answers: { ...GOOD_ANSWERS, extra: 'We have pilots' } }, student.token);
+
+    // A renamed business shows its new name.
+    await api('PUT', `/api/community/businesses/${studentBiz}`, { name: 'Wildcat Widgets', tagline: 'Keys, found.', industry: 'Consumer' }, student.token);
     const again = await api('GET', `/api/community/competitions/${competitionId}/application`, undefined, student.token);
     assert.equal(again.body.application.ventureName, 'Wildcat Widgets');
+    assert.equal(again.body.application.business.tagline, 'Keys, found.');
   });
 
   it('keeps staff from applying without a community identity', async () => {
-    assert.equal((await api('PUT', `/api/community/competitions/${competitionId}/application`, GOOD)).status, 403);
+    assert.equal((await api('PUT', `/api/community/competitions/${competitionId}/application`, good(studentBiz))).status, 403);
   });
 
   it('lets a second member apply and leaves a third as a draft', async () => {
-    assert.equal((await api('PUT', `/api/community/competitions/${competitionId}/application`, { ...GOOD, ventureName: 'Mentor Co' }, mentor.token)).body.application.status, 'submitted');
-    assert.equal((await api('PUT', `/api/community/competitions/${competitionId}/application`, { ventureName: 'Draft Only', answers: {} }, outsider.token)).body.application.status, 'draft');
+    assert.equal((await api('PUT', `/api/community/competitions/${competitionId}/application`, good(mentorBiz), mentor.token)).body.application.status, 'submitted');
+    assert.equal((await api('PUT', `/api/community/competitions/${competitionId}/application`, { businessId: outsiderBiz, answers: {} }, outsider.token)).body.application.status, 'draft');
   });
 });
 
@@ -263,6 +307,7 @@ describe('judges', () => {
     assert.equal(view.body.competition.maxTotal, 15);
     const app = view.body.applications.find((a: any) => a.ventureName === 'Wildcat Widgets');
     assert.equal(app.applicantName, 'Stella Student');
+    assert.equal(app.business.industry, 'Consumer');
     assert.equal(app.myScore, null);
 
     const detail = await api('GET', `/api/judging/competitions/${competitionId}/applications/${app.id}`, undefined, judge.token);
@@ -368,7 +413,7 @@ describe('closing and withdrawing', () => {
     });
     const seen = await api('GET', `/api/community/competitions/${competitionId}`, undefined, student.token);
     assert.equal(seen.body.competition.application.open, false);
-    const late = await api('PUT', `/api/community/competitions/${competitionId}/application`, GOOD, outsider.token);
+    const late = await api('PUT', `/api/community/competitions/${competitionId}/application`, good(outsiderBiz), outsider.token);
     assert.equal(late.status, 400);
     assert.match(late.body.error, /closed/);
   });

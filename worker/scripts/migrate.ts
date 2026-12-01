@@ -71,6 +71,8 @@ const ADDED_COLUMNS: { table: string; column: string; definition: string }[] = [
   { table: 'competitions', column: 'application_questions', definition: "TEXT NOT NULL DEFAULT '[]'" },
   { table: 'competitions', column: 'applications_close_at', definition: 'TEXT' },
   { table: 'competitions', column: 'rubric_json', definition: "TEXT NOT NULL DEFAULT '[]'" },
+  // 2026-12-01-application-business
+  { table: 'competition_applications', column: 'business_id', definition: 'TEXT REFERENCES businesses(id)' },
 ];
 
 function main(): void {

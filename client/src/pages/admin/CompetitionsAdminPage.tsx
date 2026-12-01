@@ -4,7 +4,9 @@ import { Link } from 'react-router-dom';
 import { QuestionsEditor, draftQuestionsFrom, questionsPayload } from '../../components/eventOptions.tsx';
 import type { DraftQuestion } from '../../components/eventOptions.tsx';
 import { ConfirmDialog, Modal } from '../../components/overlays.tsx';
-import { Checkbox, Chip, EmptyState, ErrorBlock, Field, LoadingBlock, TextArea, TextInput } from '../../components/ui.tsx';
+import { CompetitionBanner } from '../../components/competition.tsx';
+import { FormattedTextArea } from '../../components/richText.tsx';
+import { Checkbox, Chip, EmptyState, ErrorBlock, Field, LoadingBlock, TextInput } from '../../components/ui.tsx';
 import type { Tone } from '../../components/ui.tsx';
 import { ApiError, api } from '../../lib/api.ts';
 import { formatDate, formatTime, toDateTimeInput } from '../../lib/format.ts';
@@ -241,11 +243,11 @@ function CompetitionEditor({
             <TextInput type="url" value={linkUrl} onChange={(e) => setLinkUrl(e.target.value)} placeholder="https://" invalid={!!errorFor('Application link')} />
           </Field>
         </div>
-        <Field label="Who can enter" error={errorFor('Who can enter')}>
-          <TextArea value={eligibility} onChange={(e) => setEligibility(e.target.value)} rows={2} maxLength={1000} />
+        <Field label="Details" hint="Use Bullets for lists, or start a line with a dash ( - )." error={errorFor('Details')}>
+          <FormattedTextArea value={description} onChange={setDescription} rows={7} maxLength={10000} invalid={!!errorFor('Details')} />
         </Field>
-        <Field label="Details" error={errorFor('Details')}>
-          <TextArea value={description} onChange={(e) => setDescription(e.target.value)} rows={5} maxLength={10000} />
+        <Field label="Who can enter" error={errorFor('Who can enter')}>
+          <FormattedTextArea value={eligibility} onChange={setEligibility} rows={3} maxLength={1000} invalid={!!errorFor('Who can enter')} />
         </Field>
 
         <fieldset className="rounded-lg border border-slate-200 p-3">
@@ -293,7 +295,7 @@ function CompetitionEditor({
           {applicationEnabled && (
             <>
               <Field label="Instructions for applicants" error={errorFor('Application instructions')}>
-                <TextArea value={applicationIntro} onChange={(e) => setApplicationIntro(e.target.value)} rows={3} maxLength={5000} />
+                <FormattedTextArea value={applicationIntro} onChange={setApplicationIntro} rows={4} maxLength={5000} />
               </Field>
               <Field label="Applications close" hint="Optional. Leave blank to accept applications while the competition is published." error={errorFor('Applications close')}>
                 <TextInput type="datetime-local" value={closesAt} onChange={(e) => setClosesAt(e.target.value)} />
@@ -391,7 +393,7 @@ export function CompetitionsAdminPage() {
         {data?.competitions.map((competition) => (
           <li key={competition.id} className="card p-4">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
-              {competition.imageUrl && <img src={competition.imageUrl} alt="" className="h-32 w-full rounded-lg object-cover sm:h-20 sm:w-32" />}
+              <CompetitionBanner id={competition.id} imageUrl={competition.imageUrl} className="h-32 w-full shrink-0 rounded-lg sm:h-20 sm:w-32" />
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <Chip tone={STATUS[competition.status].tone}>{STATUS[competition.status].label}</Chip>

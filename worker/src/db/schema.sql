@@ -769,7 +769,8 @@ CREATE TABLE IF NOT EXISTS competition_applications (
   competition_id TEXT NOT NULL REFERENCES competitions(id),
   customer_id    TEXT NOT NULL REFERENCES customers(id),
   user_id        TEXT NOT NULL REFERENCES users(id),
-  venture_name   TEXT NOT NULL,
+  venture_name   TEXT NOT NULL,                   -- the business's name when last saved
+  business_id    TEXT REFERENCES businesses(id),  -- 2026-12-01: the applicant's business
   answers_json   TEXT NOT NULL DEFAULT '{}',
   status         TEXT NOT NULL DEFAULT 'draft',   -- draft | submitted | withdrawn
   submitted_at   TEXT,

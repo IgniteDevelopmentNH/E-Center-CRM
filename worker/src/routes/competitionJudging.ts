@@ -8,6 +8,7 @@ import { optionalString, requiredEmail, requiredString } from '../lib/validate.t
 import { isStaffRole, requireActiveCommunityMember, requireEditor, requireSession, requireStaff } from '../middleware/auth.ts';
 import type { AuthContext, Ctx, Router } from '../router.ts';
 import { parseAnswers, readAnswers, readQuestions } from '../services/eventOptions.ts';
+import { businessLogoUrl } from './businesses.ts';
 import type { RubricCriterion } from './competitions.ts';
 import { APPLICATION_ANSWER_MAX, applicationSettings, loadAny, readRubric } from './competitions.ts';
 
@@ -28,7 +29,6 @@ import { APPLICATION_ANSWER_MAX, applicationSettings, loadAny, readRubric } from
 
 const MAX_JUDGES = 50;
 const COMMENT_MAX = 5000;
-const VENTURE_MAX = 200;
 
 type Row = Record<string, unknown>;
 
@@ -84,15 +84,50 @@ const round2 = (value: number) => Math.round(value * 100) / 100;
 
 /* -------------------------------------------------------- applications -- */
 
-function applicationOut(row: Row) {
+/**
+ * The applicant's business, joined onto an application row as `a`. A business
+ * deleted since keeps its stored name (venture_name) but loses its details.
+ */
+const BUSINESS_COLUMNS = `b.name AS business_name, b.tagline AS business_tagline, b.industry AS business_industry,
+  b.website AS business_website, b.location AS business_location, b.logo_key AS business_logo_key`;
+const BUSINESS_JOIN = `LEFT JOIN businesses b ON b.id = a.business_id AND b.deleted_at IS NULL`;
+
+async function businessOf(ctx: Ctx, row: Row) {
+  if (!row.business_id || !row.business_name) return null;
+  const id = String(row.business_id);
+  return {
+    id,
+    name: String(row.business_name),
+    tagline: row.business_tagline ? String(row.business_tagline) : null,
+    industry: row.business_industry ? String(row.business_industry) : null,
+    website: row.business_website ? String(row.business_website) : null,
+    location: row.business_location ? String(row.business_location) : null,
+    logoUrl: await businessLogoUrl(ctx, id, row.business_logo_key),
+  };
+}
+
+async function applicationOut(ctx: Ctx, row: Row) {
+  const business = await businessOf(ctx, row);
   return {
     id: String(row.id),
-    ventureName: String(row.venture_name),
+    ventureName: business?.name ?? String(row.venture_name),
+    business,
     answers: readAnswers(row.answers_json),
     status: String(row.status) as 'draft' | 'submitted' | 'withdrawn',
     submittedAt: row.submitted_at ? String(row.submitted_at) : null,
     updatedAt: String(row.updated_at),
   };
+}
+
+/** The applicant's own, live business: the only kind they may apply with. */
+async function ownBusiness(ctx: Ctx, userId: string, businessId: unknown) {
+  if (typeof businessId !== 'string' || !businessId) return null;
+  const business = await ctx.db.get<{ id: string; name: string }>(
+    `SELECT id, name FROM businesses WHERE id = ? AND owner_id = ? AND deleted_at IS NULL`,
+    [businessId, userId],
+  );
+  if (!business) throw badRequest('Choose one of your own businesses from the community portal.', 'Business');
+  return business;
 }
 
 /** A published competition a member may look at, with its application settings. */
@@ -108,7 +143,10 @@ async function loadForApplicant(ctx: Ctx, customerId: string, id: string) {
 }
 
 async function ownApplication(ctx: Ctx, competitionId: string, userId: string) {
-  return ctx.db.get<Row>(`SELECT * FROM competition_applications WHERE competition_id = ? AND user_id = ?`, [competitionId, userId]);
+  return ctx.db.get<Row>(
+    `SELECT a.*, ${BUSINESS_COLUMNS} FROM competition_applications a ${BUSINESS_JOIN} WHERE a.competition_id = ? AND a.user_id = ?`,
+    [competitionId, userId],
+  );
 }
 
 /** Display name of an applicant: their community profile, else the account name. */
@@ -202,10 +240,11 @@ async function applicationsReport(ctx: Ctx, competition: Row) {
   const judges = await judgesOut(ctx, String(competition.id));
   const judgeNames = new Map(judges.map((j) => [j.id, j.name ?? j.email]));
   const rows = await ctx.db.all<Row>(
-    `SELECT a.*, ${APPLICANT_NAME} AS applicant_name, u.email AS applicant_email
+    `SELECT a.*, ${APPLICANT_NAME} AS applicant_name, u.email AS applicant_email, ${BUSINESS_COLUMNS}
        FROM competition_applications a
        JOIN users u ON u.id = a.user_id
        LEFT JOIN community_profiles p ON p.user_id = a.user_id
+       ${BUSINESS_JOIN}
       WHERE a.competition_id = ? AND a.status = 'submitted'
       ORDER BY a.submitted_at ASC`,
     [String(competition.id)],
@@ -219,7 +258,7 @@ async function applicationsReport(ctx: Ctx, competition: Row) {
     [String(competition.id)],
   );
 
-  const applications = rows.map((row) => {
+  const applications = await Promise.all(rows.map(async (row) => {
     const sheets = scoreRows
       .filter((s) => s.application_id === row.id && judgeNames.has(String(s.judge_id)))
       .map((s) => {
@@ -235,7 +274,7 @@ async function applicationsReport(ctx: Ctx, competition: Row) {
       });
     const complete = sheets.filter((s) => s.complete);
     return {
-      ...applicationOut(row),
+      ...(await applicationOut(ctx, row)),
       applicant: { name: String(row.applicant_name), email: String(row.applicant_email) },
       scores: sheets,
       completeCount: complete.length,
@@ -247,7 +286,7 @@ async function applicationsReport(ctx: Ctx, competition: Row) {
         }),
       ),
     };
-  });
+  }));
   // Highest average first; unscored applications last, in the order they came in.
   applications.sort((a, b) => (b.averageTotal ?? -1) - (a.averageTotal ?? -1));
 
@@ -265,7 +304,7 @@ export function register(router: Router): void {
     const { auth } = await requireActiveCommunityMember(ctx);
     const { row } = await loadForApplicant(ctx, auth.customerId, ctx.params.id!);
     const mine = await ownApplication(ctx, String(row.id), auth.userId);
-    return jsonResponse({ application: mine ? applicationOut(mine) : null });
+    return jsonResponse({ application: mine ? await applicationOut(ctx, mine) : null });
   });
 
   router.put('/api/community/competitions/:id/application', async (ctx: Ctx) => {
@@ -276,9 +315,11 @@ export function register(router: Router): void {
     const existing = await ownApplication(ctx, String(row.id), auth.userId);
     // Once submitted, an application stays submitted while it is edited (until it is withdrawn).
     const submit = body.submit === true || existing?.status === 'submitted';
-    const ventureName = submit
-      ? requiredString(body.ventureName, 'Venture name', { max: VENTURE_MAX })
-      : optionalString(body.ventureName, 'Venture name', { max: VENTURE_MAX }) ?? '';
+    // Applications come from a business the applicant created in the portal.
+    const business = await ownBusiness(ctx, auth.userId, body.businessId);
+    if (submit && !business) throw badRequest('Choose the business you are applying with.', 'Business');
+    const businessId = business?.id ?? null;
+    const ventureName = business?.name ?? '';
     const answers = parseAnswers(settings.questions, body.answers, { answerMax: APPLICATION_ANSWER_MAX, allowMissing: !submit });
     const timestamp = nowIso();
     const status = submit ? 'submitted' : 'draft';
@@ -288,16 +329,16 @@ export function register(router: Router): void {
     if (existing) {
       id = String(existing.id);
       await ctx.db.run(
-        `UPDATE competition_applications SET venture_name = ?, answers_json = ?, status = ?, submitted_at = ?, updated_at = ? WHERE id = ?`,
-        [ventureName, answers, status, submittedAt, timestamp, id],
+        `UPDATE competition_applications SET business_id = ?, venture_name = ?, answers_json = ?, status = ?, submitted_at = ?, updated_at = ? WHERE id = ?`,
+        [businessId, ventureName, answers, status, submittedAt, timestamp, id],
       );
     } else {
       id = newId();
       try {
         await ctx.db.run(
-          `INSERT INTO competition_applications (id, competition_id, customer_id, user_id, venture_name, answers_json, status, submitted_at, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          [id, String(row.id), auth.customerId, auth.userId, ventureName, answers, status, submittedAt, timestamp, timestamp],
+          `INSERT INTO competition_applications (id, competition_id, customer_id, user_id, business_id, venture_name, answers_json, status, submitted_at, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [id, String(row.id), auth.customerId, auth.userId, businessId, ventureName, answers, status, submittedAt, timestamp, timestamp],
         );
       } catch (error) {
         if (isUniqueViolation(error)) throw conflict('You already have an application for this competition. Reload to see it.');
@@ -311,12 +352,12 @@ export function register(router: Router): void {
         action: 'competition.apply',
         entityType: 'competition',
         entityId: String(row.id),
-        metadata: { title: String(row.title), ventureName },
+        metadata: { title: String(row.title), ventureName, businessId },
         req: ctx.req,
       });
     }
-    const saved = await ctx.db.get<Row>(`SELECT * FROM competition_applications WHERE id = ?`, [id]);
-    return jsonResponse({ application: applicationOut(saved!) });
+    const saved = await ownApplication(ctx, String(row.id), auth.userId);
+    return jsonResponse({ application: await applicationOut(ctx, saved!) });
   });
 
   router.post('/api/community/competitions/:id/application/withdraw', async (ctx: Ctx) => {
@@ -326,8 +367,8 @@ export function register(router: Router): void {
     if (!existing || existing.status !== 'submitted') throw badRequest('There is no submitted application to withdraw.');
     if (!settings.open) throw badRequest('Applications have closed, so this one can no longer be withdrawn here. Contact the ECenter.');
     await ctx.db.run(`UPDATE competition_applications SET status = 'withdrawn', updated_at = ? WHERE id = ?`, [nowIso(), String(existing.id)]);
-    const saved = await ctx.db.get<Row>(`SELECT * FROM competition_applications WHERE id = ?`, [String(existing.id)]);
-    return jsonResponse({ application: applicationOut(saved!) });
+    const saved = await ownApplication(ctx, String(row.id), auth.userId);
+    return jsonResponse({ application: await applicationOut(ctx, saved!) });
   });
 
   /* --------------------------------------------------------- judges -- */
@@ -363,11 +404,12 @@ export function register(router: Router): void {
     const { auth, competition, judgeId } = await requireJudge(ctx, ctx.params.id!);
     const rubric = readRubric(competition.rubric_json);
     const rows = await ctx.db.all<Row>(
-      `SELECT a.id, a.venture_name, a.submitted_at, ${APPLICANT_NAME} AS applicant_name,
-              s.scores_json, s.updated_at AS scored_at
+      `SELECT a.id, a.venture_name, a.submitted_at, a.business_id, ${APPLICANT_NAME} AS applicant_name,
+              s.scores_json, s.updated_at AS scored_at, ${BUSINESS_COLUMNS}
          FROM competition_applications a
          JOIN users u ON u.id = a.user_id
          LEFT JOIN community_profiles p ON p.user_id = a.user_id
+         ${BUSINESS_JOIN}
          LEFT JOIN competition_scores s ON s.application_id = a.id AND s.judge_id = ?
         WHERE a.competition_id = ? AND a.status = 'submitted' AND a.user_id <> ?
         ORDER BY a.submitted_at ASC`,
@@ -381,25 +423,32 @@ export function register(router: Router): void {
         rubric,
         maxTotal: maxTotal(rubric),
       },
-      applications: rows.map((row) => ({
-        id: String(row.id),
-        ventureName: String(row.venture_name),
-        applicantName: String(row.applicant_name),
-        submittedAt: String(row.submitted_at),
-        myScore: row.scores_json === null || row.scores_json === undefined
-          ? null
-          : { ...scoreSummary(rubric, readScores(row.scores_json)), updatedAt: String(row.scored_at) },
-      })),
+      applications: await Promise.all(
+        rows.map(async (row) => {
+          const business = await businessOf(ctx, row);
+          return {
+            id: String(row.id),
+            ventureName: business?.name ?? String(row.venture_name),
+            business,
+            applicantName: String(row.applicant_name),
+            submittedAt: String(row.submitted_at),
+            myScore: row.scores_json === null || row.scores_json === undefined
+              ? null
+              : { ...scoreSummary(rubric, readScores(row.scores_json)), updatedAt: String(row.scored_at) },
+          };
+        }),
+      ),
     });
   });
 
   router.get('/api/judging/competitions/:id/applications/:applicationId', async (ctx: Ctx) => {
     const { auth, competition, judgeId } = await requireJudge(ctx, ctx.params.id!);
     const row = await ctx.db.get<Row>(
-      `SELECT a.*, ${APPLICANT_NAME} AS applicant_name
+      `SELECT a.*, ${APPLICANT_NAME} AS applicant_name, ${BUSINESS_COLUMNS}
          FROM competition_applications a
          JOIN users u ON u.id = a.user_id
          LEFT JOIN community_profiles p ON p.user_id = a.user_id
+         ${BUSINESS_JOIN}
         WHERE a.id = ? AND a.competition_id = ? AND a.status = 'submitted' AND a.user_id <> ?`,
       [ctx.params.applicationId!, String(competition.id), auth.userId],
     );
@@ -410,7 +459,7 @@ export function register(router: Router): void {
     return jsonResponse({
       competition: { id: String(competition.id), title: String(competition.title), rubric, maxTotal: maxTotal(rubric) },
       questions: readQuestions(competition.application_questions),
-      application: { ...applicationOut(row), applicantName: String(row.applicant_name) },
+      application: { ...(await applicationOut(ctx, row)), applicantName: String(row.applicant_name) },
       myScore: mine
         ? { scores, comment: mine.comment ? String(mine.comment) : null, updatedAt: String(mine.updated_at), ...scoreSummary(rubric, scores) }
         : null,

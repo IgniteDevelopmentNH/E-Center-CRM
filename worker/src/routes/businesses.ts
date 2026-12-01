@@ -39,6 +39,9 @@ function staffModerator(auth: AuthContext): boolean {
   return isStaffRole(auth.role) && isModerator(auth);
 }
 
+/** A business's logo link (signed, short-lived), or null without a logo. */
+export const businessLogoUrl = (ctx: Ctx, businessId: string, key: unknown) => imageUrl(ctx, 'logo', businessId, key);
+
 async function imageUrl(ctx: Ctx, kind: 'logo' | 'photo', id: string, key: unknown): Promise<string | null> {
   if (!key) return null;
   const token = await signValue({ k: `business-${kind}`, i: id }, ctx.config.tokenSecret, IMAGE_TTL_SECONDS, IMAGE_LINK_ALIGN_SECONDS);

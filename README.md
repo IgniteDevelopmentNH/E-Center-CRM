@@ -301,6 +301,14 @@ npx wrangler d1 execute ecenter-crm --remote \
   --file=./worker/src/db/migrations/2026-11-30-competition-applications.sql
 ```
 
+`2026-12-01-application-business.sql` links each competition application to the applicant's business
+in the community portal. Additive; apply it the same way, **before** deploying the matching build:
+
+```bash
+npx wrangler d1 execute ecenter-crm --remote \
+  --file=./worker/src/db/migrations/2026-12-01-application-business.sql
+```
+
 Locally, `npm run migrate` adds any missing columns to an older dev database before applying
 `schema.sql`, so an existing `worker/data/dev.db` upgrades in place.
 

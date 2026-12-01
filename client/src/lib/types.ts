@@ -699,9 +699,22 @@ export interface RubricCriterion {
 
 export type Answers = Record<string, string | string[]>;
 
+/** The business an application is made on behalf of. */
+export interface ApplicationBusiness {
+  id: string;
+  name: string;
+  tagline: string | null;
+  industry: string | null;
+  website: string | null;
+  location: string | null;
+  logoUrl: string | null;
+}
+
 export interface CompetitionApplication {
   id: string;
+  /** The business's current name (or its name when last saved, if since removed). */
   ventureName: string;
+  business: ApplicationBusiness | null;
   answers: Answers;
   status: 'draft' | 'submitted' | 'withdrawn';
   submittedAt: string | null;
@@ -764,6 +777,7 @@ export interface JudgingQueue {
   applications: {
     id: string;
     ventureName: string;
+    business: ApplicationBusiness | null;
     applicantName: string;
     submittedAt: string;
     myScore: (ScoreSummary & { updatedAt: string }) | null;

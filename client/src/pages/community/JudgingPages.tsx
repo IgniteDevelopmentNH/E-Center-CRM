@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { BusinessBadge } from '../../components/competition.tsx';
 import { Chip, EmptyState, ErrorBlock, LoadingBlock, TextArea } from '../../components/ui.tsx';
 import { ApiError, api } from '../../lib/api.ts';
 import { formatDate, formatDateTime } from '../../lib/format.ts';
@@ -116,8 +117,8 @@ export function JudgingQueuePage() {
           <li key={app.id}>
             <Link to={`/judging/${competition.id}/${app.id}`} className="flex min-h-[64px] items-center gap-3 p-4 hover:bg-slate-50">
               <span className="min-w-0 flex-1">
-                <span className="block truncate font-semibold text-navy-800">{app.ventureName}</span>
-                <span className="block truncate text-xs text-slate-500">{app.applicantName} · submitted {formatDate(app.submittedAt)}</span>
+                <BusinessBadge business={app.business} fallbackName={app.ventureName} size="sm" />
+                <span className="mt-1 block truncate pl-12 text-xs text-slate-500">{app.applicantName} · submitted {formatDate(app.submittedAt)}</span>
               </span>
               {app.myScore?.complete ? (
                 <span className="text-right">
@@ -221,11 +222,24 @@ export function JudgingScorePage() {
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_22rem] lg:items-start">
         <article className="card space-y-5 p-4 sm:p-6" aria-labelledby="application-title">
-          <div>
-            <h1 id="application-title" className="text-2xl font-bold text-navy-800">{application.ventureName}</h1>
-            <p className="text-sm text-slate-500">
-              {application.applicantName} · submitted {application.submittedAt ? formatDateTime(application.submittedAt) : ''}
+          <div className="space-y-3 border-b border-slate-100 pb-4">
+            <h1 id="application-title" className="sr-only">{application.ventureName}</h1>
+            <BusinessBadge business={application.business} fallbackName={application.ventureName} />
+            <p className="flex flex-wrap gap-x-3 gap-y-1 text-sm text-slate-500">
+              <span>Applicant: <span className="font-semibold text-slate-700">{application.applicantName}</span></span>
+              <span>Submitted {application.submittedAt ? formatDateTime(application.submittedAt) : ''}</span>
+              {application.business?.location && <span>{application.business.location}</span>}
             </p>
+            {application.business && (
+              <p className="flex flex-wrap gap-3 text-sm">
+                <Link to={`/businesses/${application.business.id}`} className="font-semibold text-teal-700 hover:underline">Business profile</Link>
+                {application.business.website && (
+                  <a href={application.business.website} target="_blank" rel="noopener noreferrer" className="font-semibold text-teal-700 hover:underline">
+                    Website <span aria-hidden="true">↗</span>
+                  </a>
+                )}
+              </p>
+            )}
           </div>
           <dl className="space-y-4">
             {questions.map((q) => (
