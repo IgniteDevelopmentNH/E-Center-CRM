@@ -56,6 +56,12 @@ const ICONS: Record<string, ReactNode> = {
       <path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8.5 20h7" />
     </>
   ),
+  judging: (
+    <>
+      <path d="M12 3v18M7 21h10M5 7h14" />
+      <path d="M5 7l-3 7a3 3 0 0 0 6 0zM19 7l-3 7a3 3 0 0 0 6 0z" />
+    </>
+  ),
   more: (
     <>
       <circle cx="5" cy="12" r="1.3" />
@@ -139,6 +145,7 @@ export function CommunityShell({ children }: { children: ReactNode }) {
         { to: '/mentorship', label: 'Mentorship', icon: 'mentorship' },
         { to: '/messages', label: 'Messages', icon: 'messages', badge: unread },
         ...(canPost ? [{ to: '/my-posts', label: 'My events', icon: 'posts' }] : []),
+        ...(user?.isJudge ? [{ to: '/judging', label: 'Judging', icon: 'judging' }] : []),
       ];
   // Phones and tablets get a bottom tab bar: four tabs plus "More" for the rest.
   const primaryPaths = guest ? ['/', '/competitions'] : ['/', '/network', '/groups', '/messages'];

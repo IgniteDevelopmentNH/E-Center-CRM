@@ -59,6 +59,11 @@ const CompetitionsPage = page(() => import('./pages/community/CompetitionsPage.t
 const GroupDetailPage = page(() => import('./pages/community/GroupsPage.tsx'), 'GroupDetailPage');
 const GroupsPage = page(() => import('./pages/community/GroupsPage.tsx'), 'GroupsPage');
 const CompetitionsAdminPage = page(() => import('./pages/admin/CompetitionsAdminPage.tsx'), 'CompetitionsAdminPage');
+const CompetitionReviewPage = page(() => import('./pages/admin/CompetitionReviewPage.tsx'), 'CompetitionReviewPage');
+const CompetitionApplyPage = page(() => import('./pages/community/CompetitionApplyPage.tsx'), 'CompetitionApplyPage');
+const JudgingHomePage = page(() => import('./pages/community/JudgingPages.tsx'), 'JudgingHomePage');
+const JudgingQueuePage = page(() => import('./pages/community/JudgingPages.tsx'), 'JudgingQueuePage');
+const JudgingScorePage = page(() => import('./pages/community/JudgingPages.tsx'), 'JudgingScorePage');
 const GroupsAdminPage = page(() => import('./pages/admin/GroupsAdminPage.tsx'), 'GroupsAdminPage');
 
 /** Old CRM paths (before the move under /admin) keep working: bookmarks, emails, muscle memory. */
@@ -126,6 +131,7 @@ function AdminArea() {
         <Route path="members" element={<MembersAdminPage />} />
         <Route path="groups" element={<GroupsAdminPage />} />
         <Route path="competitions" element={<CompetitionsAdminPage />} />
+        <Route path="competitions/:id" element={<CompetitionReviewPage />} />
         <Route path="settings" element={<SettingsPage />} />
         <Route path="*" element={<Navigate to="/admin" replace />} />
       </Routes>
@@ -202,6 +208,10 @@ export function App() {
       <Route path="/businesses/:id" element={community(<BusinessDetailPage />)} />
       <Route path="/competitions" element={<GuestReadable><CompetitionsPage /></GuestReadable>} />
       <Route path="/competitions/:id" element={<GuestReadable><CompetitionDetailPage /></GuestReadable>} />
+      <Route path="/competitions/:id/apply" element={community(<CompetitionApplyPage />)} />
+      <Route path="/judging" element={community(<JudgingHomePage />)} />
+      <Route path="/judging/:competitionId" element={community(<JudgingQueuePage />)} />
+      <Route path="/judging/:competitionId/:applicationId" element={community(<JudgingScorePage />)} />
       <Route path="/mentorship" element={community(<MentorshipPage />)} />
       <Route path="/network" element={community(<NetworkPage />)} />
       <Route path="/messages" element={community(<MessagesPage />)} />

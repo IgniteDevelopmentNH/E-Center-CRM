@@ -10,6 +10,7 @@ import type { Ctx, Router } from '../router.ts';
 import { finalizeAccount } from '../services/community.ts';
 
 import { ownCommunityState } from './communityAccount.ts';
+import { judgeAssignments } from './competitionJudging.ts';
 
 interface UserRow {
   id: string;
@@ -111,6 +112,8 @@ export function register(router: Router): void {
         role: user.role,
         isStaff: isStaffRole(String(user.role)),
         lastLoginAt: user.last_login_at,
+        /** Assigned as a judge on at least one competition (shows the Judging page). */
+        isJudge: (await judgeAssignments(ctx, auth)).length > 0,
       },
       customer: { name: user.customer_name, slug: user.customer_slug },
       community: await ownCommunityState(ctx, auth.userId),

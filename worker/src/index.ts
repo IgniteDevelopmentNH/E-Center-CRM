@@ -15,6 +15,7 @@ import { register as registerCommunityContent } from './routes/communityContent.
 import { register as registerBusinesses } from './routes/businesses.ts';
 import { register as registerCommunityPosts } from './routes/communityPosts.ts';
 import { register as registerCompetitions } from './routes/competitions.ts';
+import { register as registerCompetitionJudging } from './routes/competitionJudging.ts';
 import { register as registerGroups } from './routes/groups.ts';
 import { register as registerPublic } from './routes/public.ts';
 import { runScheduledNotifications } from './services/notifications.ts';
@@ -53,6 +54,7 @@ router
   .use(registerGroups)
   .use(registerBusinesses)
   .use(registerCompetitions)
+  .use(registerCompetitionJudging)
   .use(registerMessages)
   // Guest (no account) read-only access.
   .use(registerPublic);

@@ -5,10 +5,11 @@ import { badRequest, jsonResponse, notFound, readJson, unauthorized } from '../l
 import { newId } from '../lib/ids.ts';
 import { IMAGE_LINK_ALIGN_SECONDS, imageVersion, signValue, verifyValue } from '../lib/signedToken.ts';
 import { nowIso } from '../lib/time.ts';
-import { optionalString, positiveInt, requiredString, requiredTimestamp } from '../lib/validate.ts';
+import { flag, optionalString, optionalTimestamp, positiveInt, requiredString, requiredTimestamp } from '../lib/validate.ts';
 import { requireCommunityViewer, requireEditor, requireStaff } from '../middleware/auth.ts';
 import type { Ctx, Router } from '../router.ts';
 import { storeCommunityUpload } from '../services/communityFiles.ts';
+import { parseQuestions, readQuestions } from '../services/eventOptions.ts';
 import { deleteObject, readObject } from '../services/storage.ts';
 import { fileResponse } from './communityContent.ts';
 
@@ -64,7 +65,22 @@ async function shapeCompetition(ctx: Ctx, row: Record<string, unknown>, deadline
   const id = String(row.id);
   const now = nowIso();
   const next = deadlines.find((d) => d.due_at >= now) ?? null;
+  const application = applicationSettings(row);
   return {
+    application: {
+      enabled: application.enabled,
+      open: application.open,
+      closesAt: application.closesAt,
+      intro: application.intro,
+      questions: application.questions,
+    },
+    ...(scope === 'staff'
+      ? {
+          rubric: readRubric(row.rubric_json),
+          applicationCount: Number(row.application_count ?? 0),
+          judgeCount: Number(row.judge_count ?? 0),
+        }
+      : {}),
     id,
     title: String(row.title),
     summary: row.summary ? String(row.summary) : null,
@@ -104,6 +120,97 @@ export async function loadPublishedCompetition(ctx: Ctx, customerId: string, id:
   return competitionOut(ctx, row, 'community');
 }
 
+/** Counts shown on the admin list. */
+const STAFF_COUNTS = `,
+  (SELECT COUNT(*) FROM competition_applications a WHERE a.competition_id = c.id AND a.status = 'submitted') AS application_count,
+  (SELECT COUNT(*) FROM competition_judges j WHERE j.competition_id = c.id) AS judge_count`;
+
+/** The application settings as stored, parsed. */
+export function applicationSettings(row: Record<string, unknown>) {
+  const closesAt = row.applications_close_at ? String(row.applications_close_at) : null;
+  const enabled = Number(row.application_enabled ?? 0) === 1;
+  return {
+    enabled,
+    open: enabled && row.status === 'published' && !row.deleted_at && (!closesAt || closesAt > nowIso()),
+    closesAt,
+    intro: row.application_intro ? String(row.application_intro) : null,
+    questions: readQuestions(row.application_questions),
+  };
+}
+
+/* --------------------------------------------------------------- rubric -- */
+
+export interface RubricCriterion {
+  id: string;
+  label: string;
+  description: string | null;
+  maxScore: number;
+}
+
+const MAX_CRITERIA = 15;
+
+export function readRubric(value: unknown): RubricCriterion[] {
+  if (typeof value !== 'string') return [];
+  try {
+    const parsed: unknown = JSON.parse(value);
+    return Array.isArray(parsed) ? (parsed as RubricCriterion[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function parseRubric(raw: unknown): string {
+  if (raw === undefined || raw === null) return '[]';
+  if (!Array.isArray(raw)) throw badRequest('The rubric must be a list.', 'Rubric');
+  if (raw.length > MAX_CRITERIA) throw badRequest(`Add up to ${MAX_CRITERIA} rubric criteria.`, 'Rubric');
+  const criteria: RubricCriterion[] = raw.map((entry) => {
+    const item = (entry ?? {}) as Record<string, unknown>;
+    const label = typeof item.label === 'string' ? item.label.trim() : '';
+    if (!label) throw badRequest('Every rubric criterion needs a name.', 'Rubric');
+    if (label.length > 120) throw badRequest('Criterion names must be 120 characters or fewer.', 'Rubric');
+    const description = typeof item.description === 'string' && item.description.trim() ? item.description.trim() : null;
+    if (description && description.length > 1000) throw badRequest('Criterion descriptions must be 1,000 characters or fewer.', 'Rubric');
+    const maxScore = Number(item.maxScore);
+    if (!Number.isInteger(maxScore) || maxScore < 1 || maxScore > 100) {
+      throw badRequest(`"${label}" needs a maximum score between 1 and 100.`, 'Rubric');
+    }
+    // Ids stay stable across edits so judges' scores keep their criterion.
+    const id = typeof item.id === 'string' && /^[A-Za-z0-9-]{1,40}$/.test(item.id) ? item.id : newId();
+    return { id, label, description, maxScore };
+  });
+  if (new Set(criteria.map((c) => c.id)).size !== criteria.length) throw badRequest('Two rubric criteria are the same.', 'Rubric');
+  return JSON.stringify(criteria);
+}
+
+const APPLICATION_QUESTION_LIMITS = {
+  field: 'Application questions',
+  noun: 'application question',
+  maxQuestions: 30,
+  answerMax: 5000,
+};
+export const APPLICATION_ANSWER_MAX = APPLICATION_QUESTION_LIMITS.answerMax;
+
+/**
+ * Application and rubric fields. Each is optional on update: a field left out
+ * of the request keeps its stored value, so older clients cannot wipe them.
+ */
+function parseApplication(body: Record<string, unknown>, existing: Record<string, unknown> | null) {
+  const keep = <T>(key: string, column: string, parse: (value: unknown) => T, fallback: T): T =>
+    key in body ? parse(body[key]) : existing ? (existing[column] as T) ?? fallback : fallback;
+  const enabled = keep('applicationEnabled', 'application_enabled', (v) => flag(v), 0);
+  const questions = keep('applicationQuestions', 'application_questions', (v) => parseQuestions(v, APPLICATION_QUESTION_LIMITS), '[]');
+  if (enabled && readQuestions(questions).length === 0) {
+    throw badRequest('Add at least one application question, or turn applications off.', 'Application questions');
+  }
+  return {
+    enabled,
+    intro: keep('applicationIntro', 'application_intro', (v) => optionalString(v, 'Application instructions', { max: 5000 }), null),
+    questions,
+    closesAt: keep('applicationsCloseAt', 'applications_close_at', (v) => optionalTimestamp(v, 'Applications close'), null),
+    rubric: keep('rubric', 'rubric_json', parseRubric, '[]'),
+  };
+}
+
 function parseCompetition(body: Record<string, unknown>) {
   const raw = Array.isArray(body.deadlines) ? (body.deadlines as unknown[]) : [];
   if (raw.length > MAX_DEADLINES) throw badRequest(`Add up to ${MAX_DEADLINES} deadlines.`, 'Deadlines');
@@ -137,9 +244,9 @@ function deadlineWrites(competitionId: string, customerId: string, deadlines: { 
   ];
 }
 
-async function loadAny(ctx: Ctx, id: string, customerId: string) {
+export async function loadAny(ctx: Ctx, id: string, customerId: string) {
   const row = await ctx.db.get<Record<string, unknown>>(
-    `SELECT * FROM competitions WHERE id = ? AND customer_id = ? AND deleted_at IS NULL`,
+    `SELECT c.*${STAFF_COUNTS} FROM competitions c WHERE c.id = ? AND c.customer_id = ? AND c.deleted_at IS NULL`,
     [id, customerId],
   );
   if (!row) throw notFound('That competition no longer exists.');
@@ -176,8 +283,8 @@ export function register(router: Router): void {
   router.get('/api/admin/competitions', async (ctx: Ctx) => {
     const { customerId } = requireStaff(ctx);
     const rows = await ctx.db.all<Record<string, unknown>>(
-      `SELECT * FROM competitions WHERE customer_id = ? AND deleted_at IS NULL
-        ORDER BY CASE status WHEN 'draft' THEN 0 WHEN 'published' THEN 1 ELSE 2 END, updated_at DESC
+      `SELECT c.*${STAFF_COUNTS} FROM competitions c WHERE c.customer_id = ? AND c.deleted_at IS NULL
+        ORDER BY CASE c.status WHEN 'draft' THEN 0 WHEN 'published' THEN 1 ELSE 2 END, c.updated_at DESC
         LIMIT 200`,
       [customerId],
     );
@@ -193,17 +300,21 @@ export function register(router: Router): void {
     const auth = requireEditor(ctx);
     const body = await readJson(ctx.req);
     const fields = parseCompetition(body);
+    const app = parseApplication(body, null);
     const publish = body.publish === true;
     const id = newId();
     const timestamp = nowIso();
     await ctx.db.batch([
       {
         sql: `INSERT INTO competitions (id, customer_id, title, summary, description, prize, eligibility, link_url,
-                                        status, published_at, created_by, created_at, updated_at)
-              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                                        status, published_at, created_by, created_at, updated_at,
+                                        application_enabled, application_intro, application_questions,
+                                        applications_close_at, rubric_json)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         params: [
           id, auth.customerId, fields.title, fields.summary, fields.description, fields.prize, fields.eligibility,
           fields.linkUrl, publish ? 'published' : 'draft', publish ? timestamp : null, auth.userId, timestamp, timestamp,
+          app.enabled, app.intro, app.questions, app.closesAt, app.rubric,
         ],
       },
       ...deadlineWrites(id, auth.customerId, fields.deadlines),
@@ -223,13 +334,17 @@ export function register(router: Router): void {
   router.put('/api/admin/competitions/:id', async (ctx: Ctx) => {
     const auth = requireEditor(ctx);
     const existing = await loadAny(ctx, ctx.params.id!, auth.customerId);
-    const fields = parseCompetition(await readJson(ctx.req));
+    const body = await readJson(ctx.req);
+    const fields = parseCompetition(body);
+    const app = parseApplication(body, existing);
     await ctx.db.batch([
       {
         sql: `UPDATE competitions SET title = ?, summary = ?, description = ?, prize = ?, eligibility = ?, link_url = ?,
-                updated_at = ? WHERE id = ?`,
+                application_enabled = ?, application_intro = ?, application_questions = ?, applications_close_at = ?,
+                rubric_json = ?, updated_at = ? WHERE id = ?`,
         params: [
           fields.title, fields.summary, fields.description, fields.prize, fields.eligibility, fields.linkUrl,
+          app.enabled, app.intro, app.questions, app.closesAt, app.rubric,
           nowIso(), String(existing.id),
         ],
       },

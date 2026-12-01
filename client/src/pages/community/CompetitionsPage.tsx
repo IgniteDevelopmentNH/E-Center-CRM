@@ -1,9 +1,11 @@
+import type { ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { DateBadge } from '../../components/posts.tsx';
 import { EmptyState, ErrorBlock, LoadingBlock } from '../../components/ui.tsx';
 import { formatDate, formatTime } from '../../lib/format.ts';
 import { useApi, useCommunityBase } from '../../lib/hooks.ts';
-import type { Competition } from '../../lib/types.ts';
+import type { Competition, CompetitionApplication } from '../../lib/types.ts';
+import { useAuth } from '../../state/AuthContext.tsx';
 
 function DeadlineLine({ competition }: { competition: Competition }) {
   if (!competition.nextDeadline) {
@@ -16,6 +18,49 @@ function DeadlineLine({ competition }: { competition: Competition }) {
         {formatDate(competition.nextDeadline.dueAt)} at {formatTime(competition.nextDeadline.dueAt)}
       </time>
     </p>
+  );
+}
+
+/** Apply in the portal: members get the form, guests a sign-in prompt. */
+function ApplyBox({ competition }: { competition: Competition }) {
+  const { user, isActiveMember } = useAuth();
+  const { data } = useApi<{ application: CompetitionApplication | null }>(
+    isActiveMember ? `/community/competitions/${competition.id}/application` : null,
+  );
+  const mine = data?.application ?? null;
+  const { open, closesAt } = competition.application;
+
+  let action: ReactNode = null;
+  if (!user) {
+    action = open ? (
+      <Link to={`/login?next=${encodeURIComponent(`/competitions/${competition.id}/apply`)}`} className="btn-primary">
+        Sign in to apply
+      </Link>
+    ) : null;
+  } else if (!isActiveMember) {
+    action = <p className="text-sm text-slate-500">Applications come from community accounts. Create your community profile to apply.</p>;
+  } else if (mine?.status === 'submitted') {
+    action = <Link to={`/competitions/${competition.id}/apply`} className="btn-ghost">{open ? 'View or edit your application' : 'View your application'}</Link>;
+  } else if (open) {
+    action = (
+      <Link to={`/competitions/${competition.id}/apply`} className="btn-primary">
+        {mine?.status === 'draft' ? 'Continue your application' : 'Apply now'}
+      </Link>
+    );
+  }
+
+  return (
+    <section aria-labelledby="apply-heading" className="rounded-lg border border-teal-200 bg-teal-50/50 p-4">
+      <h2 id="apply-heading" className="text-sm font-bold uppercase tracking-wide text-teal-800">Apply</h2>
+      <p className="mt-1 text-sm text-slate-700">
+        {mine?.status === 'submitted'
+          ? `Your application${mine.ventureName ? ` for ${mine.ventureName}` : ''} is submitted.`
+          : open
+            ? `Applications are open${closesAt ? ` until ${formatDate(closesAt)} at ${formatTime(closesAt)}` : ''}.`
+            : 'Applications are closed.'}
+      </p>
+      {action && <div className="mt-3">{action}</div>}
+    </section>
   );
 }
 
@@ -150,9 +195,16 @@ export function CompetitionDetailPage() {
             <p className="whitespace-pre-line text-[15px] leading-relaxed text-slate-700">{competition.description}</p>
           )}
 
+          {competition.application?.enabled && <ApplyBox competition={competition} />}
+
           {competition.linkUrl && (
-            <a href={competition.linkUrl} target="_blank" rel="noopener noreferrer" className="btn-primary">
-              Apply / learn more <span aria-hidden="true">↗</span>
+            <a
+              href={competition.linkUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={competition.application?.enabled ? 'btn-ghost' : 'btn-primary'}
+            >
+              {competition.application?.enabled ? 'Learn more' : 'Apply / learn more'} <span aria-hidden="true">↗</span>
             </a>
           )}
         </div>

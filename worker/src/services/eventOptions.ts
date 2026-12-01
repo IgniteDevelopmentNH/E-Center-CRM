@@ -72,32 +72,51 @@ const OPTION_MAX = 100;
 const ANSWER_MAX = 1000;
 const YES_NO = ['Yes', 'No'];
 
+/** Limits for one use of the question builder: event registration or a competition application. */
+export interface QuestionLimits {
+  /** Error field the client highlights. */
+  field: string;
+  /** Lower-case noun for messages, e.g. "registration question". */
+  noun: string;
+  maxQuestions: number;
+  /** Longest written answer. */
+  answerMax: number;
+}
+
+const REGISTRATION_LIMITS: QuestionLimits = {
+  field: 'Questions',
+  noun: 'registration question',
+  maxQuestions: MAX_QUESTIONS,
+  answerMax: ANSWER_MAX,
+};
+
 /** Validates the questions an organiser wrote, and returns them as stored JSON. */
-export function parseQuestions(raw: unknown): string {
+export function parseQuestions(raw: unknown, limits: QuestionLimits = REGISTRATION_LIMITS): string {
+  const { field, noun, maxQuestions } = limits;
   if (raw === undefined || raw === null) return '[]';
-  if (!Array.isArray(raw)) throw badRequest('Registration questions must be a list.', 'Questions');
-  if (raw.length > MAX_QUESTIONS) throw badRequest(`Add up to ${MAX_QUESTIONS} questions.`, 'Questions');
+  if (!Array.isArray(raw)) throw badRequest(`The ${noun}s must be a list.`, field);
+  if (raw.length > maxQuestions) throw badRequest(`Add up to ${maxQuestions} questions.`, field);
   const questions: RegistrationQuestion[] = raw.map((entry) => {
     const item = (entry ?? {}) as Record<string, unknown>;
     const label = typeof item.label === 'string' ? item.label.trim() : '';
-    if (!label) throw badRequest('Every registration question needs text.', 'Questions');
-    if (label.length > LABEL_MAX) throw badRequest(`Questions must be ${LABEL_MAX} characters or fewer.`, 'Questions');
+    if (!label) throw badRequest(`Every ${noun} needs text.`, field);
+    if (label.length > LABEL_MAX) throw badRequest(`Questions must be ${LABEL_MAX} characters or fewer.`, field);
     const type = item.type as QuestionType;
-    if (!QUESTION_TYPES.includes(type)) throw badRequest('Choose a type for every question.', 'Questions');
+    if (!QUESTION_TYPES.includes(type)) throw badRequest('Choose a type for every question.', field);
     let options: string[] = [];
     if (type === 'choice' || type === 'checkboxes') {
       const list = Array.isArray(item.options) ? item.options : [];
       options = [...new Set(list.filter((o): o is string => typeof o === 'string').map((o) => o.trim()).filter(Boolean))];
-      if (options.length < 2) throw badRequest(`"${label}" needs at least two answer choices.`, 'Questions');
-      if (options.length > MAX_OPTIONS) throw badRequest(`"${label}" can have up to ${MAX_OPTIONS} choices.`, 'Questions');
-      if (options.some((o) => o.length > OPTION_MAX)) throw badRequest(`Answer choices must be ${OPTION_MAX} characters or fewer.`, 'Questions');
+      if (options.length < 2) throw badRequest(`"${label}" needs at least two answer choices.`, field);
+      if (options.length > MAX_OPTIONS) throw badRequest(`"${label}" can have up to ${MAX_OPTIONS} choices.`, field);
+      if (options.some((o) => o.length > OPTION_MAX)) throw badRequest(`Answer choices must be ${OPTION_MAX} characters or fewer.`, field);
     }
     // Ids stay stable across edits so answers already given keep their question.
     const id = typeof item.id === 'string' && /^[A-Za-z0-9-]{1,40}$/.test(item.id) ? item.id : newId();
     return { id, type, label, required: item.required !== false, options };
   });
   if (new Set(questions.map((q) => q.id)).size !== questions.length) {
-    throw badRequest('Two registration questions are the same.', 'Questions');
+    throw badRequest(`Two ${noun}s are the same.`, field);
   }
   return JSON.stringify(questions);
 }
@@ -106,25 +125,34 @@ export function readQuestions(value: unknown): RegistrationQuestion[] {
   return readArray(value) as RegistrationQuestion[];
 }
 
-/** Checks an RSVP's answers against the event's questions, and returns what to store. */
-export function parseAnswers(questions: RegistrationQuestion[], raw: unknown): string {
+/**
+ * Checks answers against the questions, and returns what to store. With
+ * `allowMissing`, required questions may be left blank (a saved draft); every
+ * answer that IS given is still validated.
+ */
+export function parseAnswers(
+  questions: RegistrationQuestion[],
+  raw: unknown,
+  { answerMax = ANSWER_MAX, allowMissing = false }: { answerMax?: number; allowMissing?: boolean } = {},
+): string {
   const given = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
   const answers: Answers = {};
   for (const question of questions) {
     const value = given[question.id];
+    const mustAnswer = question.required && !allowMissing;
     if (question.type === 'checkboxes') {
       const picked = Array.isArray(value) ? [...new Set(value.filter((v): v is string => typeof v === 'string'))] : [];
       if (picked.some((v) => !question.options.includes(v))) throw badRequest(`Choose from the listed answers for "${question.label}".`, 'Answers');
-      if (question.required && picked.length === 0) throw badRequest(`Please answer "${question.label}".`, 'Answers');
+      if (mustAnswer && picked.length === 0) throw badRequest(`Please answer "${question.label}".`, 'Answers');
       if (picked.length) answers[question.id] = picked;
       continue;
     }
     const text = typeof value === 'string' ? value.trim() : '';
     if (!text) {
-      if (question.required) throw badRequest(`Please answer "${question.label}".`, 'Answers');
+      if (mustAnswer) throw badRequest(`Please answer "${question.label}".`, 'Answers');
       continue;
     }
-    if (text.length > ANSWER_MAX) throw badRequest(`Answers must be ${ANSWER_MAX} characters or fewer.`, 'Answers');
+    if (text.length > answerMax) throw badRequest(`Answers must be ${answerMax.toLocaleString('en-US')} characters or fewer.`, 'Answers');
     const allowed = question.type === 'yesno' ? YES_NO : question.type === 'choice' ? question.options : null;
     if (allowed && !allowed.includes(text)) throw badRequest(`Choose from the listed answers for "${question.label}".`, 'Answers');
     answers[question.id] = text;

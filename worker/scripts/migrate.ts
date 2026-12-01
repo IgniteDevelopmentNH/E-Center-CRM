@@ -65,6 +65,12 @@ const ADDED_COLUMNS: { table: string; column: string; definition: string }[] = [
   { table: 'events', column: 'community_icons', definition: "TEXT NOT NULL DEFAULT '[]'" },
   { table: 'events', column: 'community_questions', definition: "TEXT NOT NULL DEFAULT '[]'" },
   { table: 'event_rsvps', column: 'answers_json', definition: "TEXT NOT NULL DEFAULT '{}'" },
+  // 2026-11-30-competition-applications
+  { table: 'competitions', column: 'application_enabled', definition: 'INTEGER NOT NULL DEFAULT 0' },
+  { table: 'competitions', column: 'application_intro', definition: 'TEXT' },
+  { table: 'competitions', column: 'application_questions', definition: "TEXT NOT NULL DEFAULT '[]'" },
+  { table: 'competitions', column: 'applications_close_at', definition: 'TEXT' },
+  { table: 'competitions', column: 'rubric_json', definition: "TEXT NOT NULL DEFAULT '[]'" },
 ];
 
 function main(): void {

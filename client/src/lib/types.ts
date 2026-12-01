@@ -177,6 +177,8 @@ export interface SessionUser {
   /** owner | editor | viewer are staff; 'member' is a community-only login. */
   role: UserRole | 'member';
   isStaff: boolean;
+  /** Assigned as a judge on at least one competition. Only on /auth/me. */
+  isJudge?: boolean;
 }
 
 export interface Paged {
@@ -674,6 +676,105 @@ export interface Competition {
   deadlines: { id: string; label: string; dueAt: string; passed: boolean }[];
   nextDeadline: { id: string; label: string; dueAt: string } | null;
   updatedAt: string;
+  application: {
+    enabled: boolean;
+    /** Taking applications right now: enabled, published and before the close date. */
+    open: boolean;
+    closesAt: string | null;
+    intro: string | null;
+    questions: RegistrationQuestion[];
+  };
+  /** Staff only. */
+  rubric?: RubricCriterion[];
+  applicationCount?: number;
+  judgeCount?: number;
+}
+
+export interface RubricCriterion {
+  id: string;
+  label: string;
+  description: string | null;
+  maxScore: number;
+}
+
+export type Answers = Record<string, string | string[]>;
+
+export interface CompetitionApplication {
+  id: string;
+  ventureName: string;
+  answers: Answers;
+  status: 'draft' | 'submitted' | 'withdrawn';
+  submittedAt: string | null;
+  updatedAt: string;
+}
+
+export interface CompetitionJudge {
+  id: string;
+  email: string;
+  name: string | null;
+  /** Someone has signed in with this email (verified), so they can judge now. */
+  hasAccount: boolean;
+  inviteSentAt: string | null;
+  scoredCount: number;
+  createdAt: string;
+}
+
+export interface ScoreSummary {
+  total: number;
+  complete: boolean;
+  scoredCount: number;
+}
+
+export interface JudgeScoreSheet extends ScoreSummary {
+  judgeId: string;
+  judgeName: string;
+  scores: Record<string, number>;
+  comment: string | null;
+  updatedAt: string;
+}
+
+export interface ApplicationsReport {
+  rubric: RubricCriterion[];
+  questions: RegistrationQuestion[];
+  judges: CompetitionJudge[];
+  maxTotal: number;
+  draftCount: number;
+  applications: (CompetitionApplication & {
+    applicant: { name: string; email: string };
+    scores: JudgeScoreSheet[];
+    completeCount: number;
+    averageTotal: number | null;
+    criterionAverages: Record<string, number | null>;
+  })[];
+}
+
+export interface JudgingCompetition {
+  id: string;
+  title: string;
+  summary: string | null;
+  status: string;
+  applicationsCloseAt: string | null;
+  submittedCount: number;
+  scoredCount: number;
+  rubricReady: boolean;
+}
+
+export interface JudgingQueue {
+  competition: { id: string; title: string; status: string; rubric: RubricCriterion[]; maxTotal: number };
+  applications: {
+    id: string;
+    ventureName: string;
+    applicantName: string;
+    submittedAt: string;
+    myScore: (ScoreSummary & { updatedAt: string }) | null;
+  }[];
+}
+
+export interface JudgingApplication {
+  competition: { id: string; title: string; rubric: RubricCriterion[]; maxTotal: number };
+  questions: RegistrationQuestion[];
+  application: CompetitionApplication & { applicantName: string };
+  myScore: (ScoreSummary & { scores: Record<string, number>; comment: string | null; updatedAt: string }) | null;
 }
 
 export interface BlockedEmail {

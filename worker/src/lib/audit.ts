@@ -57,7 +57,10 @@ export type AuditAction =
   | 'business.delete'
   | 'competition.create'
   | 'competition.update'
-  | 'competition.delete';
+  | 'competition.delete'
+  | 'competition.apply'
+  | 'competition.judge.add'
+  | 'competition.judge.remove';
 
 interface AuditInput {
   customerId: string;

@@ -292,6 +292,15 @@ npx wrangler d1 execute ecenter-crm --remote \
   --file=./worker/src/db/migrations/2026-11-08-community-v4.sql
 ```
 
+`2026-11-30-competition-applications.sql` adds competition application forms, scoring rubrics,
+judges (assigned by email) and their scores. It is additive too, and is applied the same way,
+**before** deploying the matching build:
+
+```bash
+npx wrangler d1 execute ecenter-crm --remote \
+  --file=./worker/src/db/migrations/2026-11-30-competition-applications.sql
+```
+
 Locally, `npm run migrate` adds any missing columns to an older dev database before applying
 `schema.sql`, so an existing `worker/data/dev.db` upgrades in place.
 

@@ -81,14 +81,25 @@ const QUESTION_PRESETS: Partial<DraftQuestion>[] = [
   { type: 'text', label: 'Anything we should know?', required: false },
 ];
 
-function QuestionsEditor({
+export const draftQuestionsFrom = (questions: RegistrationQuestion[]) => questions.map((question) => draftQuestion(question));
+
+/** The question builder: event registration questions, and competition application forms. */
+export function QuestionsEditor({
   value,
   onChange,
   error,
+  title = 'Registration questions',
+  hint = 'Optional. People answer these before their RSVP goes through. Only you and ECenter staff see the answers.',
+  max = 10,
+  presets = QUESTION_PRESETS,
 }: {
   value: DraftQuestion[];
   onChange: (questions: DraftQuestion[]) => void;
   error?: string | null;
+  title?: string;
+  hint?: string;
+  max?: number;
+  presets?: Partial<DraftQuestion>[];
 }) {
   const update = (key: number, change: Partial<DraftQuestion>) =>
     onChange(value.map((q) => (q.key === key ? { ...q, ...change } : q)));
@@ -103,8 +114,8 @@ function QuestionsEditor({
   return (
     <div className="space-y-3">
       <div>
-        <p className="label mb-0.5">Registration questions</p>
-        <p className="text-xs text-slate-500">Optional. People answer these before their RSVP goes through. Only you and ECenter staff see the answers.</p>
+        <p className="label mb-0.5">{title}</p>
+        <p className="text-xs text-slate-500">{hint}</p>
       </div>
       {value.map((question, index) => (
         <div key={question.key} className="space-y-2 rounded-lg border border-slate-200 p-3">
@@ -167,10 +178,10 @@ function QuestionsEditor({
           )}
         </div>
       ))}
-      {value.length < 10 && (
+      {value.length < max && (
         <div className="flex flex-wrap items-center gap-1.5">
           <button type="button" className="btn-ghost min-h-[36px]" onClick={() => onChange([...value, draftQuestion()])}>+ Add a question</button>
-          {QUESTION_PRESETS.filter((preset) => !value.some((q) => q.label === preset.label)).map((preset) => (
+          {presets.filter((preset) => !value.some((q) => q.label === preset.label)).map((preset) => (
             <button
               key={preset.label}
               type="button"
